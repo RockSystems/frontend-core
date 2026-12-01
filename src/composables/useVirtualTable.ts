@@ -93,6 +93,7 @@ export function useVirtualTable(options: {
   const { isFrozen } = useTableWidths({
     table: options.table,
     rows: options.rows,
+    selection: () => list.params,
     widthsKey: options.widthsKey,
     trigger: () => items.value,
     isReady: () =>

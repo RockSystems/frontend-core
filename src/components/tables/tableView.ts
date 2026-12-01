@@ -26,7 +26,10 @@ function readStored(): TableView | null {
 const stored = ref<TableView | null>(readStored())
 
 // Лінива: конфіг читається при першому зверненні, а не при імпорті модуля.
-const current = computed<TableView>(() => SharedConfig.get().tableView?.get() ?? stored.value ?? 'wide')
+const current = computed<TableView>(() => {
+  const config = SharedConfig.get()
+  return config.tableView?.get() ?? stored.value ?? config.tableViewDefault ?? 'wide'
+})
 const isWide = computed(() => current.value === 'wide')
 
 /** Скільки комірок рядка займає колонка: у розгорнутому виді другий рядок — ще одна. */
@@ -35,7 +38,7 @@ function span(column: Column<any, unknown>): number {
 }
 
 export const TableViewState = {
-  /** Поточний вид; за замовчуванням — розгорнутий. */
+  /** Поточний вид; поки не вибрали — `tableViewDefault`, без нього розгорнутий. */
   current,
   isWide,
   span,

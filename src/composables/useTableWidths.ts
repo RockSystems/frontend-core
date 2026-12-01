@@ -5,7 +5,7 @@
 // смикали б. Тому підбираємо їх один раз і заморожуємо (`t--frozen`,
 // table-layout: fixed): далі колонки не рухаються, а довше за ширину обрізається
 // «…» з підказкою, клік по обрізаному відкриває весь текст. Наново — інша
-// вибірка, вид чи ширина картки.
+// вибірка (інший перший рядок чи інші `selection`), вид чи ширина картки.
 //
 // Міряємо все в один рядок (`t--measuring`): саме так таблиця й показує. Колишній
 // замір із переносом давав колонці ширину перенесеного тексту, а показ в один
@@ -58,6 +58,12 @@ export function useTableWidths(options: {
   /** Рядки в порядку показу: інший перший рядок — інша вибірка, міряємо наново. */
   rows: () => ReadonlyArray<{ id: string }>
   /**
+   * Параметри вибірки (період, фільтри, сортування). Змінились — міряємо наново,
+   * щойно прийдуть нові рядки, навіть із тим самим першим рядком: зчепки ті самі,
+   * а суми за інший місяць ширші, і заморожені ширини їх різали б.
+   */
+  selection?: () => unknown
+  /**
    * Ключ таблиці для ширин колонок, змінених руками. З ним межі колонок у шапці
    * можна тягнути, а ширини памʼятаються (SharedConfig.columnWidths чи браузер);
    * без нього ширини лише автоматичні.
@@ -100,6 +106,7 @@ export function useTableWidths(options: {
     natural: number[],
     headers: number[],
     own: Record<string, number>,
+    chips: boolean[],
   ): number[] {
     const widths = natural.slice()
     const flexible: number[] = []
@@ -119,11 +126,13 @@ export function useTableWidths(options: {
 
     if (texts.length) {
       // Бажаний мінімум — до TEXT_MIN_WIDTH (коротший текст — своя ширина); межа —
-      // заголовок: він завжди цілий.
+      // заголовок: він завжди цілий. Колонка з плашками — не вужча за найширшу
+      // плашку (її ширина й є замір): плашка ціла, «…» на ній немає, і вужча
+      // колонка показувала б кілька літер імені.
       const mins = natural.slice()
       const floors = natural.slice()
       for (const index of texts) {
-        floors[index] = Math.min(natural[index], headers[index])
+        floors[index] = chips[index] ? natural[index] : Math.min(natural[index], headers[index])
         mins[index] = Math.max(floors[index], Math.min(natural[index], TEXT_MIN_WIDTH))
       }
       const spare = available - fixed(texts)
@@ -135,7 +144,7 @@ export function useTableWidths(options: {
         const share = (spare - sumOf(floors)) / (sumOf(mins) - sumOf(floors) || 1)
         for (const index of texts) widths[index] = floors[index] + (mins[index] - floors[index]) * share
       } else {
-        // Не влазить і так — текстові по заголовку, решта прокручується вбік.
+        // Не влазить і так — текстові по заголовку (з плашками — по найширшій), решта прокручується вбік.
         for (const index of texts) widths[index] = floors[index]
       }
       return widths
@@ -163,7 +172,10 @@ export function useTableWidths(options: {
     const natural = cells.map(cell => cell.getBoundingClientRect().width)
     const headers = cells.map(headerWidth)
     table.classList.remove('t--measuring')
-    const widths = planWidths(cells, natural, headers, savedWidths.value)
+    // Рядки даних — ті, де комірок стільки ж, скільки колонок у шапці (не розпірки й не розкриття).
+    const bodyRows = [...table.tBodies].flatMap(body => [...body.rows]).filter(row => row.cells.length === cells.length)
+    const chips = cells.map((_, index) => bodyRows.some(row => row.cells[index].querySelector('.t-chips') !== null))
+    const widths = planWidths(cells, natural, headers, savedWidths.value, chips)
     cells.forEach((cell, index) => {
       cell.style.boxSizing = 'border-box'
       cell.style.width = `${widths[index]}px`
@@ -181,6 +193,17 @@ export function useTableWidths(options: {
   // Новий перший рядок — інша вибірка; інший вид — інші колонки.
   const firstRow = () => options.rows()[0]?.id
   watch([firstRow, () => TableViewState.current.value], unfreezeWidths)
+
+  // Інші параметри вибірки — міряємо по рядках, що прийдуть: до відповіді на екрані
+  // ще старі, і міряти їх нема сенсу. Порожня відповідь — чекаємо далі.
+  let isSelectionStale = false
+  watch(() => options.selection?.(), () => { isSelectionStale = true }, { deep: true })
+  watch(options.rows, (rows) => {
+    if (!isSelectionStale || !rows.length) return
+    isSelectionStale = false
+    unfreezeWidths()
+    void nextTick(freezeWidths)
+  })
   watch(
     [options.table, firstRow, () => options.rows().length, () => TableViewState.current.value, () => options.trigger?.()],
     freezeWidths,
@@ -203,6 +226,10 @@ export function useTableWidths(options: {
     cardWidth = width
     if (!isFirst) void remeasure()
   })
+
+  // Шрифт сторінки довантажився після заміру — текст став ширшим за заміряне, і
+  // суми різались на кілька пікселів аж до наступного заміру. Міряємо наново.
+  useEventListener(globalThis.document?.fonts, 'loadingdone', () => void remeasure())
 
   // === Ширини руками ========================================================
   // Як в Excel: межа тягне лише свою колонку, решта лишаються своєї ширини й

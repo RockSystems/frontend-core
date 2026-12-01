@@ -22,6 +22,23 @@ watch(view, async (current) => {
   nodeHost.value.replaceChildren(copy)
 })
 
+// Посилання в копії — голі `<a href>`: без обробника роутера клік перезавантажував
+// усю сторінку. Звичайний клік передаємо такому самому посиланню в комірці (той
+// самий порядок): воно переходить, як і в таблиці, а вікно закривається. Клік із
+// Ctrl / Shift / середньою кнопкою — як у браузері, у новій вкладці.
+useEventListener(nodeHost, 'click', (event: MouseEvent) => {
+  const link = event.target instanceof Element ? event.target.closest('a') : null
+  const host = nodeHost.value
+  const source = view.value?.node
+  if (!link || !host || !source || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  const original = source.querySelectorAll('a')[[...host.querySelectorAll('a')].indexOf(link)]
+  // Рядок уже прибрала віртуалізація — тоді звичайний перехід за адресою.
+  if (!original?.isConnected) return
+  event.preventDefault()
+  TableTextState.close()
+  original.click()
+})
+
 // Раніше за модалки (capture) і з preventDefault: таблиця буває й у модалці, і Esc
 // має закрити лише це вікно — BaseModal пропускає вже оброблений Esc.
 useEventListener(window, 'keydown', (event: KeyboardEvent) => {

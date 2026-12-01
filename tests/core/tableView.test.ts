@@ -33,6 +33,14 @@ describe('table view', () => {
     expect(view.current.value).toBe('wide')
   })
 
+  it('starts from the project default until someone chooses', async () => {
+    const view = await load(memoryStorage(), { tableViewDefault: 'stacked' })
+
+    expect(view.current.value).toBe('stacked')
+    view.set('wide')
+    expect(view.current.value).toBe('wide')
+  })
+
   it('remembers the choice in the browser without any project setup', async () => {
     const storage = memoryStorage()
     const view = await load(storage)
