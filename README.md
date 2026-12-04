@@ -61,6 +61,7 @@ plugins: [frontendCore(), /* ... */],
 - `link`: компонент посилання для `UiButton`: `{ component: RouterLink, prop: 'to' }` чи `{ component: Link, prop: 'href' }`.
 - `goBack`: «Назад» у `UiBackLink`.
 - `currentPath` (необов'язково): шлях поточної сторінки для `UiPageTabs`, реактивно. Без нього — `window.location.pathname`.
+- `searchVariants` (необов'язково): той самий запит в іншій розкладці, напр. `query => [uk.fromEn(query), uk.toEn(query)]` з `convert-layout/uk`. Пошук у списку в памʼяті (`useFuzzySearch`, `FilterSelect` без `fetchPage`, `SearchHelper.variants`) шукає й за ним; серверний — ні. Без нього — лише як набрали.
 - `tableView` (необов'язково): своє сховище виду таблиць «розгорнутий / стиснутий» (`get`, `set`), напр. в акаунті. Без нього ядро памʼятає вибір у браузері, кнопка працює й так. Підписи кнопки — `labels.tableView`.
 
 Свій варіант кнопки (`<UiButton variant="violet">`) проєкт описує глобально. Селектор `.ui-btn.ui-btn--violet.ui-btn--violet`: scoped-стилі кнопки в ядрі сильніші за один клас.
