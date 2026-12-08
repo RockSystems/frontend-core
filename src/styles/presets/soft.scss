@@ -144,7 +144,9 @@
   --ui-table-sub-weight: 400;
 
   // ---------- Вибір дат (DateRangeField): скруглені дні, лавандова смуга діапазону з індиго кінцями ----------
-  --ui-date-day-width: 36px;
+  // День на всю клітинку: смуга діапазону суцільна, без щілин між днями.
+  --ui-date-day-width: 100%;
+  --ui-date-cell-min: 38px;
   --ui-date-day-height: 34px;
   --ui-date-day-radius: 10px;
   --ui-date-day-size: 13px;

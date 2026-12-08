@@ -591,7 +591,8 @@ function clear(): void {
     text-transform: capitalize;
   }
 
-  &__cell { text-align: center; }
+  // Мінімальна ширина клітинки — ручкою: з днем на всю ширину (`--ui-date-day-width: 100%`) смуга діапазону суцільна.
+  &__cell { min-width: var(--ui-date-cell-min, 0); text-align: center; }
 
   // Клітинка-день. data-* атрибути ставить reka; на них весь вигляд станів.
   &__day {
