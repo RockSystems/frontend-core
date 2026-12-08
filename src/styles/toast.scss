@@ -103,17 +103,17 @@
 
   &[data-type='success'] {
     border-left-color: $color-green;
-    [data-icon] { background: rgba($color-green, 0.12); color: $color-green-ink; }
+    [data-icon] { background: color-mix(in srgb, $color-green 12%, transparent); color: $color-green-ink; }
   }
 
   &[data-type='error'] {
     border-left-color: $color-danger;
-    [data-icon] { background: rgba($color-danger, 0.12); color: $color-danger; }
+    [data-icon] { background: color-mix(in srgb, $color-danger 12%, transparent); color: $color-danger; }
   }
 
   &[data-type='warning'] {
     border-left-color: $color-warning;
-    [data-icon] { background: rgba($color-warning, 0.12); color: $color-warning-ink; }
+    [data-icon] { background: color-mix(in srgb, $color-warning 12%, transparent); color: $color-warning-ink; }
   }
 
   &[data-type='info'] {
@@ -126,3 +126,29 @@
     [data-icon] { background: $color-accent-dim; color: $color-accent-ink; }
   }
 }
+
+// Швидкість: `--ui-toast-move` — рух стопки (тост підʼїжджає на місце закритого), `--ui-toast-leave` —
+// відліт закритого. Без ручок — швидкості sonner (400 мс). Префікс тостера в селекторах — щоб
+// переважити специфічність правил самого sonner.
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast] {
+  transition:
+    transform var(--ui-toast-move, 400ms) var(--ui-toast-ease, ease),
+    opacity var(--ui-toast-move, 400ms) var(--ui-toast-ease, ease),
+    height var(--ui-toast-move, 400ms) var(--ui-toast-ease, ease),
+    box-shadow 200ms;
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-removed='true'][data-swipe-out='false'] {
+  transition:
+    transform var(--ui-toast-leave, 400ms) var(--ui-toast-ease, ease),
+    opacity var(--ui-toast-leave, 400ms) var(--ui-toast-ease, ease),
+    height var(--ui-toast-leave, 400ms) var(--ui-toast-ease, ease);
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded='false'] {
+  transition:
+    transform var(--ui-toast-leave, 500ms) var(--ui-toast-ease, ease),
+    opacity var(--ui-toast-leave, 200ms) var(--ui-toast-ease, ease);
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-swiping='true'] { transition: none; }

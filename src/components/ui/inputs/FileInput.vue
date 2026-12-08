@@ -103,7 +103,7 @@ function pick(
 
     &.dragging {
         border-color: $color-accent;
-        background-color: rgba($color-accent, .05);
+        background-color: color-mix(in srgb, $color-accent 5%, transparent);
     }
 
     &.has-file {
@@ -200,7 +200,7 @@ function pick(
         transition: background-color 0.2s;
 
         &:hover {
-            background-color: rgba($color-danger, .1);
+            background-color: color-mix(in srgb, $color-danger 10%, transparent);
         }
     }
 }

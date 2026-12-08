@@ -100,7 +100,7 @@ const endValue = computed({
 
   &:focus-within {
     border-color: $color-accent;
-    box-shadow: 0 0 0 2px rgba($color-accent, .18);
+    box-shadow: 0 0 0 2px color-mix(in srgb, $color-accent 18%, transparent);
   }
 
   &__hint {

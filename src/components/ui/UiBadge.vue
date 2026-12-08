@@ -37,17 +37,28 @@ withDefaults(defineProps<{
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 999px;
+  border-radius: var(--ui-badge-radius, 999px);
   white-space: nowrap;
   line-height: 1.4;
 
-  &--caps {
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+  // Крапка-індикатор перед текстом (`--ui-badge-dot: block`); за замовчуванням її немає.
+  &::before {
+    display: var(--ui-badge-dot, none);
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: '';
   }
 
-  &--sm { padding: 2px 8px;  font-size: 10px; font-weight: 700; }
-  &--md { padding: 2px 8px;  font-size: 11px; font-weight: 600; }
+  &--caps {
+    text-transform: var(--ui-caption-transform, uppercase);
+    letter-spacing: var(--ui-badge-spacing, 0.04em);
+  }
+
+  &--sm { padding: var(--ui-badge-padding, 2px 8px); font-size: var(--ui-badge-size, 10px); font-weight: var(--ui-badge-weight, 700); }
+  &--md { padding: var(--ui-badge-padding, 2px 8px); font-size: var(--ui-badge-size, 11px); font-weight: var(--ui-badge-weight, 600); }
   &--lg { padding: 4px 12px; font-size: 12px; font-weight: 600; }
 
   &--neutral { background: $color-neutral-soft; color: $color-neutral-ink; }

@@ -168,6 +168,11 @@ export type SharedConfigValue = {
      * Без нього — `window.location.pathname`.
      */
     currentPath?: () => string
+    /**
+     * Вигляд списку форми (`SelectFormInput`): `native` — системний `<select>` (за замовчуванням),
+     * `kit` — список кита (`UiSelect`), оформлений як решта полів.
+     */
+    selectInput?: 'native' | 'kit'
     /** Сбой, который ядро уже показало на месте (список фильтра): только в трекинг. */
     reportError?: (error: unknown) => void
     /**

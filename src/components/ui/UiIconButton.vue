@@ -50,14 +50,19 @@ withDefaults(defineProps<{
   height: 28px;
   border-radius: $radius;
   line-height: 1;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 
+  // Обведена — як вторинна кнопка: ті самі ручки `--ui-button-*` (обʼєм, натискання).
   &--outlined {
-    border: 1px solid $color-border;
-    background: $color-surface;
+    border: 1px solid var(--ui-icon-button-border-color, #{$color-border});
+    border-radius: var(--ui-icon-button-radius, #{$radius});
+    background: var(--ui-icon-button-bg, #{$color-surface});
+    box-shadow: var(--ui-icon-button-shadow, none);
     color: $color-text;
+
+    &:active:not(:disabled) { box-shadow: var(--ui-button-active-shadow, var(--ui-icon-button-shadow, none)); }
   }
 
   &--ghost {

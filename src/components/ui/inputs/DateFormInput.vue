@@ -42,7 +42,6 @@ const labels = SharedConfig.get().labels
 </template>
 
 <style scoped lang="scss">
-@use "sass:color" as color;
 
 // Flex-ряд: инпут тянется, × — обычный сосед справа (не оверлей над нативной
 // иконкой календаря, чья позиция/ширина зависит от браузера и ОС).
@@ -60,16 +59,16 @@ const labels = SharedConfig.get().labels
     justify-content: center;
     width: 32px;
 
-    border: 1px solid $color-border;
-    border-radius: $radius;
-    background: $color-surface;
+    border: 1px solid var(--ui-control-border-color, #{$color-border});
+    border-radius: var(--ui-control-radius, #{$radius});
+    background: var(--ui-control-bg, #{$color-surface});
     color: $color-muted;
 
     transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 
     &:hover {
       background: $color-page-bg;
-      border-color: color.adjust($color-border, $lightness: -6%);
+      border-color: color-mix(in srgb, $color-border, $color-text 7%);
       color: $color-text;
     }
   }

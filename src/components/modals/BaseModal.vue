@@ -114,18 +114,16 @@ useHotkey('Escape', (event) => {
   max-height: 100%;
   min-height: 0;
   margin: auto;
-  padding: 20px;
+  padding: var(--ui-modal-padding, 20px);
 
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--ui-modal-gap, 16px);
 
   background-color: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
-  box-shadow:
-    0 1px 2px rgba(15, 20, 30, 0.04),
-    0 12px 32px rgba(15, 20, 30, 0.08);
+  border: var(--ui-modal-border, 1px solid #{$color-border});
+  border-radius: var(--ui-modal-radius, 12px);
+  box-shadow: var(--ui-modal-shadow, 0 1px 2px rgba(15, 20, 30, 0.04), 0 12px 32px rgba(15, 20, 30, 0.08));
 
   @include bigMobile() {
     max-width: none;
@@ -139,11 +137,13 @@ useHotkey('Escape', (event) => {
     justify-content: space-between;
     align-items: flex-start;
     gap: 12px;
+    padding-bottom: var(--ui-modal-header-pb, 0);
+    border-bottom: var(--ui-modal-divider, none);
   }
 
   &__title {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--ui-modal-title-size, 16px);
     font-weight: 600;
     line-height: 1.3;
     color: $color-text;
@@ -172,17 +172,19 @@ useHotkey('Escape', (event) => {
     overscroll-behavior: contain;
     // Поле біля краю тіла не має обрізати кільце фокусу: запас усередині,
     // відступ картки той самий.
-    margin: -4px -20px;
-    padding: 4px 20px;
+    margin: -4px calc(-1 * var(--ui-modal-padding, 20px));
+    padding: 4px var(--ui-modal-padding, 20px);
 
     // Тінь біля краю — лише коли за ним є прихований вміст: видно, що вікно
     // прокручується, а не обірвалось. «Кришки» кольору картки їдуть разом із
     // вмістом (local) і ховають тінь, щойно край досягнуто; тіні стоять (scroll).
     background:
-      linear-gradient($color-surface 30%, rgba($color-surface, 0)) top / 100% 24px no-repeat local,
-      linear-gradient(rgba($color-surface, 0), $color-surface 70%) bottom / 100% 24px no-repeat local,
+      linear-gradient($color-surface 30%, color-mix(in srgb, $color-surface 0%, transparent)) top / 100% 24px no-repeat local,
+      linear-gradient(color-mix(in srgb, $color-surface 0%, transparent), $color-surface 70%) bottom / 100% 24px no-repeat local,
       radial-gradient(farthest-side at 50% 0, rgba(15, 20, 30, 0.14), transparent) top / 100% 10px no-repeat scroll,
-      radial-gradient(farthest-side at 50% 100%, rgba(15, 20, 30, 0.14), transparent) bottom / 100% 10px no-repeat scroll;
+      // Нижня тінь на 1px вище краю: висота вікна дробова, область прокрутки округлюється вниз,
+      // і «кришка» не діставала останнього ряду пікселів — під текстом проступала лінія.
+      radial-gradient(farthest-side at 50% 100%, rgba(15, 20, 30, 0.14), transparent) 0 calc(100% - 1px) / 100% 10px no-repeat scroll;
 
     @include scrollbarStyle;
   }
@@ -199,7 +201,8 @@ useHotkey('Escape', (event) => {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    padding-top: 4px;
+    padding-top: var(--ui-modal-footer-pt, 4px);
+    border-top: var(--ui-modal-divider, none);
 
     // Split: danger-зона слева, основные действия справа (modal__footer-right).
     &--split { justify-content: space-between; }

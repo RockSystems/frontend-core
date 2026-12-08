@@ -187,19 +187,29 @@ function clear(): void {
   height: 32px;
   padding: 0 10px;
 
-  background: $color-page-bg;
-  border: 1px solid $color-border;
-  border-radius: 8px;
+  // Обраний місяць — як заданий період (`--ui-date-trigger-*`), порожній — як чип фільтра.
+  background: var(--ui-date-trigger-bg, var(--ui-chip-bg, #{$color-page-bg}));
+  border: 1px solid var(--ui-chip-border-color, #{$color-border});
+  border-radius: var(--ui-chip-radius, 8px);
+  box-shadow: var(--ui-date-trigger-shadow, var(--ui-chip-shadow, none));
   color: $color-text;
   font-size: 13px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 
-  &:hover { border-color: rgba(0, 0, 0, 0.2); }
+  &:hover {
+    border-color: var(--ui-chip-hover-border-color, rgba(0, 0, 0, 0.2));
+    box-shadow: var(--ui-date-trigger-hover-shadow, var(--ui-date-trigger-shadow, var(--ui-chip-shadow, none)));
+  }
   &:disabled { opacity: 0.6; }
 
+  &--empty {
+    background: var(--ui-chip-bg, #{$color-page-bg});
+    box-shadow: var(--ui-chip-shadow, none);
+  }
+
   &--open {
-    border-color: $color-accent;
-    box-shadow: 0 0 0 2px $color-accent-dim;
+    border-color: var(--ui-date-trigger-open-border-color, #{$color-accent});
+    box-shadow: var(--ui-date-trigger-open-shadow, 0 0 0 2px #{$color-accent-dim});
   }
 
   &--empty .mf-trigger__label { color: $color-muted; }
@@ -300,10 +310,10 @@ function clear(): void {
   z-index: 1000;
   width: 260px;
 
-  background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  background: var(--ui-popover-bg, #{$color-surface});
+  border: var(--ui-popover-border, 1px solid #{$color-border});
+  border-radius: var(--ui-popover-radius, 12px);
+  box-shadow: var(--ui-popover-shadow, 0 10px 30px rgba(0, 0, 0, 0.16));
   overflow: hidden;
 }
 </style>

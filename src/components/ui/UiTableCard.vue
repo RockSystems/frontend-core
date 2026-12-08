@@ -137,9 +137,10 @@ const isWidthsPreview = ref(false)
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
+  background: var(--ui-card-bg, #{$color-surface});
+  border: var(--ui-card-border, 1px solid #{$color-border});
+  border-radius: var(--ui-card-radius, 12px);
+  box-shadow: var(--ui-card-shadow, none);
   overflow: hidden;
 
   &--fit {
@@ -170,12 +171,12 @@ const isWidthsPreview = ref(false)
     padding-left: 12px;
     border-bottom: 1px solid $color-border;
     border-radius: 0;
-    background: linear-gradient(to right, transparent, $color-page-bg 12px);
+    background: linear-gradient(to right, transparent, var(--ui-table-head-bg, #{$color-page-bg}) 12px);
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms ease;
 
-    &:hover:not(:disabled) { background: linear-gradient(to right, transparent, $color-page-bg 12px); color: $color-accent-ink; }
+    &:hover:not(:disabled) { background: linear-gradient(to right, transparent, var(--ui-table-head-bg, #{$color-page-bg}) 12px); color: $color-accent-ink; }
 
     &:hover,
     &:focus-visible {

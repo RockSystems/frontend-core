@@ -45,10 +45,10 @@ defineProps<{ title?: string }>()
   }
 
   &__title {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: var(--ui-caption-size, 11px);
+    font-weight: var(--ui-caption-weight, 600);
+    text-transform: var(--ui-caption-transform, uppercase);
+    letter-spacing: var(--ui-caption-spacing, 0.06em);
     color: $color-muted;
   }
 
