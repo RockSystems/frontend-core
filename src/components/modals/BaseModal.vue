@@ -182,7 +182,9 @@ useHotkey('Escape', (event) => {
       linear-gradient($color-surface 30%, color-mix(in srgb, $color-surface 0%, transparent)) top / 100% 24px no-repeat local,
       linear-gradient(color-mix(in srgb, $color-surface 0%, transparent), $color-surface 70%) bottom / 100% 24px no-repeat local,
       radial-gradient(farthest-side at 50% 0, rgba(15, 20, 30, 0.14), transparent) top / 100% 10px no-repeat scroll,
-      radial-gradient(farthest-side at 50% 100%, rgba(15, 20, 30, 0.14), transparent) bottom / 100% 10px no-repeat scroll;
+      // Нижня тінь на 1px вище краю: висота вікна дробова, область прокрутки округлюється вниз,
+      // і «кришка» не діставала останнього ряду пікселів — під текстом проступала лінія.
+      radial-gradient(farthest-side at 50% 100%, rgba(15, 20, 30, 0.14), transparent) 0 calc(100% - 1px) / 100% 10px no-repeat scroll;
 
     @include scrollbarStyle;
   }

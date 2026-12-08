@@ -126,3 +126,29 @@
     [data-icon] { background: $color-accent-dim; color: $color-accent-ink; }
   }
 }
+
+// Швидкість: `--ui-toast-move` — рух стопки (тост підʼїжджає на місце закритого), `--ui-toast-leave` —
+// відліт закритого. Без ручок — швидкості sonner (400 мс). Префікс тостера в селекторах — щоб
+// переважити специфічність правил самого sonner.
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast] {
+  transition:
+    transform var(--ui-toast-move, 400ms) var(--ui-toast-ease, ease),
+    opacity var(--ui-toast-move, 400ms) var(--ui-toast-ease, ease),
+    height var(--ui-toast-move, 400ms) var(--ui-toast-ease, ease),
+    box-shadow 200ms;
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-removed='true'][data-swipe-out='false'] {
+  transition:
+    transform var(--ui-toast-leave, 400ms) var(--ui-toast-ease, ease),
+    opacity var(--ui-toast-leave, 400ms) var(--ui-toast-ease, ease),
+    height var(--ui-toast-leave, 400ms) var(--ui-toast-ease, ease);
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-removed='true'][data-front='false'][data-swipe-out='false'][data-expanded='false'] {
+  transition:
+    transform var(--ui-toast-leave, 500ms) var(--ui-toast-ease, ease),
+    opacity var(--ui-toast-leave, 200ms) var(--ui-toast-ease, ease);
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-swiping='true'] { transition: none; }

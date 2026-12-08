@@ -301,9 +301,12 @@ function onSelect(value: unknown): void {
     box-shadow: var(--ui-chip-shadow, none);
     font-size: 12px;
     color: $color-text;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 
-    &:hover:not(:disabled) { border-color: $color-border-strong; }
+    &:hover:not(:disabled) {
+      border-color: var(--ui-chip-hover-border-color, #{$color-border-strong});
+      box-shadow: var(--ui-chip-hover-shadow, var(--ui-chip-shadow, none));
+    }
 
     &:focus-visible {
       outline: none;
@@ -323,7 +326,10 @@ function onSelect(value: unknown): void {
       box-shadow: var(--ui-chip-active-shadow, none);
       color: $color-accent-ink;
 
-      &:hover:not(:disabled) { border-color: $color-accent; }
+      &:hover:not(:disabled) {
+        border-color: var(--ui-chip-active-hover-border-color, #{$color-accent});
+        box-shadow: var(--ui-chip-active-hover-shadow, var(--ui-chip-active-shadow, none));
+      }
     }
   }
 
@@ -341,21 +347,29 @@ function onSelect(value: unknown): void {
     &--open { transform: rotate(180deg); }
   }
 
+  // Хрестик: padding 0 — інакше браузерні відступи кнопки (1px 6px) стискали значок до крапки.
   &__clear {
     position: absolute;
     right: 8px;
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     width: 14px;
     height: 14px;
+    padding: 0;
     border: none;
     border-radius: 999px;
     background: transparent;
     color: $color-accent-ink;
     opacity: 0.6;
 
-    &:hover { opacity: 1; }
+    svg { flex: none; }
+
+    &:hover {
+      opacity: 1;
+      background: var(--ui-chip-clear-hover-bg, transparent);
+    }
   }
 }
 </style>
@@ -375,7 +389,7 @@ function onSelect(value: unknown): void {
   // Popper рахує доступну висоту з урахуванням перевороту вгору/вниз —
   // список ніколи не вилізе за екран, а почне скролитись.
   max-height: min(320px, var(--reka-popper-available-height, 320px));
-  background: $color-surface;
+  background: var(--ui-popover-bg, #{$color-surface});
   border: var(--ui-popover-border, 1px solid #{$color-border});
   border-radius: var(--ui-popover-radius, 10px);
   box-shadow: var(--ui-popover-shadow, 0 4px 16px rgba(0, 0, 0, 0.1));
@@ -387,8 +401,12 @@ function onSelect(value: unknown): void {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  margin: var(--ui-menu-search-margin, 0);
   padding: 8px 10px;
-  border-bottom: 1px solid $color-border;
+  border-bottom: var(--ui-popover-divider, 1px solid #{$color-border});
+  border-radius: var(--ui-menu-search-radius, 0);
+  background: var(--ui-menu-search-bg, transparent);
+  box-shadow: var(--ui-menu-search-shadow, none);
 }
 
 .fs__search-icon { color: $color-muted; flex-shrink: 0; }
@@ -451,15 +469,18 @@ function onSelect(value: unknown): void {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px;
-  border-radius: $radius;
+  padding: var(--ui-menu-item-padding, 7px 8px);
+  border-radius: var(--ui-menu-item-radius, #{$radius});
   font-size: 13px;
   color: $color-text;
   cursor: pointer;
   user-select: none;
 
   // Клавіатурна навігація reka-ui ставить саме цей атрибут.
-  &[data-highlighted] { background: $color-page-bg; }
+  &[data-highlighted] {
+    background: var(--ui-menu-item-hover-bg, #{$color-page-bg});
+    box-shadow: var(--ui-menu-item-hover-shadow, none);
+  }
 
   // На мобільному тап-таргет має бути крупнішим за 32px.
   @media (hover: none) {
@@ -474,8 +495,9 @@ function onSelect(value: unknown): void {
   flex-shrink: 0;
   width: 15px;
   height: 15px;
-  border: 1px solid $color-border;
-  background: $color-surface;
+  border: 1px solid var(--ui-check-border-color, #{$color-border});
+  background: var(--ui-check-bg, #{$color-surface});
+  box-shadow: var(--ui-check-shadow, none);
   color: $color-surface;
 
   // Квадрат = «можна обрати кілька», коло = «лише один». Форма підказує
@@ -486,6 +508,7 @@ function onSelect(value: unknown): void {
   &--on {
     background: $color-accent;
     border-color: $color-accent;
+    box-shadow: var(--ui-check-on-shadow, none);
   }
 }
 

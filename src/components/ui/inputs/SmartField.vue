@@ -159,7 +159,7 @@ const errorsId = `${inputId}-errors`;
 
     &:focus {
       border-color: $color-accent;
-      box-shadow: 0 0 0 3px $color-accent-dim;
+      box-shadow: var(--ui-control-focus-shadow, 0 0 0 3px #{$color-accent-dim});
     }
 
     &:disabled {

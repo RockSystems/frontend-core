@@ -44,6 +44,7 @@
   --ui-card-title-weight: 600;
   --ui-card-title-color: #{$color-text};
   --ui-card-title-height: 32px;
+  --ui-card-title-wrap: nowrap;
   --ui-card-icon-size: 30px;
   --ui-card-icon-radius: 10px;
   --ui-card-icon-bg: var(--ui-pastel-lavender);
@@ -143,25 +144,51 @@
   --ui-table-key-weight: 600;
   --ui-table-sub-weight: 400;
 
-  // ---------- Вибір дат (DateRangeField): скруглені дні, лавандова смуга діапазону з індиго кінцями ----------
-  // День на всю клітинку: смуга діапазону суцільна, без щілин між днями.
+  // ---------- Вибір дат (DateRangeField): круглі дні, суцільна лавандова смуга, кінці — індиго кружечки ----------
+  // День на всю клітинку, смуга — його фоном (на кінцях — половина клітинки), кружечок — поверх.
+  // Сьогодні — крапка під числом; дні сусідніх місяців сховані (у двох місяцях поруч вони дублюються).
   --ui-date-day-width: 100%;
-  --ui-date-cell-min: 38px;
-  --ui-date-day-height: 34px;
-  --ui-date-day-radius: 10px;
+  --ui-date-cell-min: 40px;
+  --ui-date-day-height: 36px;
+  --ui-date-day-radius: 0;
   --ui-date-day-size: 13px;
-  --ui-date-hover-bg: var(--ui-pastel-lavender);
+  --ui-date-circle: '';
+  --ui-date-circle-size: 34px;
+  --ui-date-row-gap: 4px;
+  --ui-date-band-radius: 18px;
+  --ui-date-hover-bg: transparent;
+  --ui-date-hover-circle: color-mix(in srgb, #{$color-accent} 14%, transparent);
   --ui-date-range-bg: var(--ui-pastel-lavender);
-  --ui-date-end-shadow: 0 2px 6px rgba(90, 82, 217, 0.3);
-  --ui-date-today-shadow: inset 0 0 0 1.5px #{$color-accent};
+  --ui-date-start-bg: linear-gradient(90deg, transparent 50%, var(--ui-pastel-lavender) 50%);
+  --ui-date-end-bg: linear-gradient(90deg, var(--ui-pastel-lavender) 50%, transparent 50%);
+  --ui-date-single-bg: transparent;
+  --ui-date-end-shadow: none;
+  --ui-date-end-circle: #{$color-accent};
+  --ui-date-end-circle-shadow: 0 3px 8px color-mix(in srgb, #{$color-accent} 35%, transparent);
+  --ui-date-today-shadow: none;
+  --ui-date-today-dot: '';
   --ui-date-today-weight: 600;
-  --ui-date-nav-size: 30px;
+  --ui-date-outside-visibility: hidden;
+  --ui-date-title-size: 14px;
+  --ui-date-caption-size: 13px;
+  --ui-date-weekday-size: 11px;
+  --ui-date-cal-padding: 14px 16px;
+  --ui-date-nav-size: 32px;
   --ui-date-nav-radius: 10px;
   --ui-date-nav-border-color: transparent;
   --ui-date-nav-shadow: var(--ui-chip-shadow);
+  --ui-date-divider: none;
+  --ui-date-sep-bg: transparent;
+  --ui-date-presets-width: 176px;
+  --ui-date-presets-padding: 12px 8px 12px 12px;
   --ui-date-preset-padding: 8px 12px;
   --ui-date-preset-radius: 10px;
   --ui-date-preset-size: 13px;
+  --ui-date-preset-wrap: nowrap;
+  --ui-date-foot-padding: 4px 16px 14px;
+  --ui-date-foot-height: 34px;
+  --ui-date-foot-radius: 12px;
+  --ui-date-apply-shadow: 0 4px 12px color-mix(in srgb, #{$color-accent} 30%, transparent);
 
   // ---------- Спливні вікна й модалка ----------
   --ui-popover-border: none;
@@ -173,9 +200,19 @@
   --ui-modal-padding: 24px;
   --ui-modal-gap: 18px;
   --ui-modal-title-size: 18px;
-  --ui-modal-header-pb: 16px;
-  --ui-modal-footer-pt: 16px;
-  --ui-modal-divider: 1px solid #efeff5;
+  // Шапка й підвал без ліній: розділяє відступ.
+  --ui-modal-header-pb: 0;
+  --ui-modal-footer-pt: 4px;
+  --ui-modal-divider: none;
+
+  // ---------- Списки й меню: мʼяке наведення пункту ----------
+  --ui-menu-item-radius: 8px;
+  --ui-menu-item-hover-bg: color-mix(in srgb, #{$color-accent} 7%, transparent);
+
+  // ---------- Тости: закритий відлітає швидко, стопка підтягується без затримки ----------
+  --ui-toast-move: 220ms;
+  --ui-toast-leave: 180ms;
+  --ui-toast-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 // ---------- Темна: графіт без чистого чорного; тіні — темніші за тло з тонкою верхньою підсвіткою ----------
@@ -221,9 +258,12 @@
   --ui-table-totals-border: 1px solid #2b2b36;
   --ui-popover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px rgba(0, 0, 0, 0.45);
   --ui-modal-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px rgba(0, 0, 0, 0.5);
-  --ui-modal-divider: 1px solid #2b2b36;
-  --ui-date-end-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  --ui-date-end-circle-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  --ui-menu-item-hover-bg: rgba(255, 255, 255, 0.05);
 }
+
+// Хвиля натискання на головній кнопці — біла, трохи щільніша (див. helpers/ripple.helper).
+.ui-btn--primary { --ui-ripple-opacity: 0.32; }
 
 // Пошук у смузі фільтрів — така сама біла таблетка, як фільтри поруч.
 .filters {

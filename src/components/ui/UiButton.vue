@@ -65,7 +65,8 @@ const link = SharedConfig.get().link
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease,
+    box-shadow 120ms ease, transform 120ms ease;
 
   // 36px — нижче межі 44px для пальця, тож на тач-екранах розширюємо саму
   // кнопку, а не тільки її вигляд.
@@ -79,9 +80,18 @@ const link = SharedConfig.get().link
     &--xs { height: 32px; }
   }
 
+  // Наведення й натискання — ручками (`--ui-button-hover-*`, `--ui-button-active-*`): обʼємний стиль
+  // піднімає кнопку при наведенні й вдавлює при натисканні. Без них — колишня заливка.
   &--secondary:hover:not(:disabled) {
-    background: $color-page-bg;
-    border-color: color-mix(in srgb, $color-border, $color-text 7%);
+    background: var(--ui-button-hover-bg, #{$color-page-bg});
+    border-color: var(--ui-button-hover-border-color, color-mix(in srgb, #{$color-border}, #{$color-text} 7%));
+    box-shadow: var(--ui-button-hover-shadow, var(--ui-button-shadow, none));
+    transform: var(--ui-button-hover-transform, none);
+  }
+
+  &--secondary:active:not(:disabled) {
+    box-shadow: var(--ui-button-active-shadow, var(--ui-button-hover-shadow, var(--ui-button-shadow, none)));
+    transform: none;
   }
 
   // Вигляд головної кнопки — бренд проєкту: міксин `buttonPrimary` у контракті.
@@ -89,18 +99,28 @@ const link = SharedConfig.get().link
 
   // Ghost — вторинна (Скасувати / Закрити): прозоріша за дефолт.
   &--ghost {
-    border-color: transparent;
-    box-shadow: none;
-    background: transparent;
+    border-color: var(--ui-button-ghost-border-color, transparent);
+    box-shadow: var(--ui-button-ghost-shadow, none);
+    background: var(--ui-button-ghost-bg, transparent);
     color: $color-muted;
 
-    &:hover:not(:disabled) { background: $color-page-bg; color: $color-text; }
+    &:hover:not(:disabled) {
+      background: var(--ui-button-ghost-hover-bg, #{$color-page-bg});
+      box-shadow: var(--ui-button-ghost-hover-shadow, var(--ui-button-ghost-shadow, none));
+      color: $color-text;
+      transform: var(--ui-button-hover-transform, none);
+    }
+
+    &:active:not(:disabled) {
+      box-shadow: var(--ui-button-active-shadow-ghost, var(--ui-button-ghost-hover-shadow, var(--ui-button-ghost-shadow, none)));
+      transform: none;
+    }
   }
 
   // Danger — руйнівна дія. Мʼякий червоний, а не заливка: кнопка «Видалити»
   // стоїть у футері поруч зі «Скасувати» і не має перетягувати увагу.
   &--danger {
-    box-shadow: none;
+    box-shadow: var(--ui-button-danger-shadow, none);
     background: color-mix(in srgb, $color-danger 6%, transparent);
     border-color: color-mix(in srgb, $color-danger 25%, transparent);
     color: $color-danger;
@@ -109,6 +129,8 @@ const link = SharedConfig.get().link
       background: color-mix(in srgb, $color-danger 12%, transparent);
       border-color: color-mix(in srgb, $color-danger 40%, transparent);
     }
+
+    &:active:not(:disabled) { box-shadow: var(--ui-button-active-shadow-danger, var(--ui-button-danger-shadow, none)); }
   }
 
   &:disabled { opacity: 0.55; cursor: not-allowed; }

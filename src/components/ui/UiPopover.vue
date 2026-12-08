@@ -50,7 +50,7 @@ const isOpen = defineModel<boolean>('open', { default: false })
 <style lang="scss">
 .ui-pop {
   z-index: 1000;
-  background: $color-surface;
+  background: var(--ui-popover-bg, #{$color-surface});
   border: var(--ui-popover-border, 1px solid #{$color-border});
   border-radius: var(--ui-popover-radius, 12px);
   box-shadow: var(--ui-popover-shadow, 0 10px 30px rgba(0, 0, 0, 0.16));

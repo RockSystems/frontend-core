@@ -30,7 +30,7 @@ withDefaults(defineProps<{
   <section class="ui-card" :class="variant !== 'default' && `ui-card--${variant}`">
     <h2 class="ui-card__title">
       <span v-if="icon" class="ui-card__icon"><component :is="icon" :size="15" /></span>
-      {{ title }}
+      <span class="ui-card__label">{{ title }}</span>
       <UiCount v-if="count" :value="count" />
 
       <span class="ui-card__action"><slot name="action" /></span>
@@ -63,8 +63,10 @@ withDefaults(defineProps<{
     box-shadow: var(--ui-card-inset-shadow, none);
   }
 
+  // Дії не вилазять за край: не влізли поруч із назвою — переносяться рядком нижче.
   &__title {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     min-height: var(--ui-card-title-height, 0px);
@@ -87,13 +89,24 @@ withDefaults(defineProps<{
     height: var(--ui-card-icon-size, auto);
     border-radius: var(--ui-card-icon-radius, 0);
     background: var(--ui-card-icon-bg, transparent);
+    box-shadow: var(--ui-card-icon-shadow, none);
     color: var(--ui-card-icon-color, inherit);
   }
 
   // Дія притиснута до правого краю заголовка. Порожній span нічого не займає,
   // тому окремий v-if не потрібен.
+  // Назва: `--ui-card-title-wrap: nowrap` — одним рядком (на дуже вузькій картці трикрапка),
+  // дії тоді переносяться під неї. Без ручки назва переноситься, як раніше.
+  &__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: var(--ui-card-title-wrap, normal);
+  }
+
   &__action {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     margin-left: auto;

@@ -45,11 +45,18 @@ const pathname = computed(() => currentPath?.() ?? window.location.pathname)
 </template>
 
 <style scoped lang="scss">
+// Доріжка вкладок — ручками `--ui-tabs-*` (обʼємний стиль: вдавлена доріжка, активна — випукла).
 .ui-page-tabs {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--ui-tabs-gap, 2px);
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
+  padding: var(--ui-tabs-padding, 0);
+  border-radius: var(--ui-tabs-radius, 0);
+  background: var(--ui-tabs-bg, transparent);
+  box-shadow: var(--ui-tabs-shadow, none);
   overflow-x: auto;
   scrollbar-width: none;
 
@@ -59,15 +66,15 @@ const pathname = computed(() => currentPath?.() ?? window.location.pathname)
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 8px;
+    padding: var(--ui-tabs-item-padding, 3px 8px);
     border: 1px solid transparent;
-    border-radius: 7px;
-    font-size: 12px;
+    border-radius: var(--ui-tabs-item-radius, 7px);
+    font-size: var(--ui-tabs-item-size, 12px);
     line-height: 18px;
     color: $color-muted;
     white-space: nowrap;
     text-decoration: none;
-    transition: color 0.15s ease, background 0.15s ease;
+    transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 
     &:hover { color: $color-text; }
 

@@ -65,6 +65,7 @@ withDefaults(defineProps<{
     justify-content: center;
     border-radius: var(--ui-kpi-icon-radius, 8px);
     background: var(--ui-kpi-icon-bg, #{$color-accent-dim});
+    box-shadow: var(--ui-kpi-icon-shadow, none);
     color: var(--ui-kpi-icon-color, #{$color-accent-ink});
     flex-shrink: 0;
 

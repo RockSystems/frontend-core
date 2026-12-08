@@ -35,9 +35,14 @@ withDefaults(defineProps<{
 .ui-setting {
   display: grid;
   gap: 4px;
+  // Розмір значення — від ширини картки: на вузькій воно дрібнішає, а не ламається на рядки.
+  container-type: inline-size;
 
   &__value {
-    font-size: var(--ui-setting-value-size, 20px);
+    overflow: hidden;
+    font-size: min(var(--ui-setting-value-size, 20px), 8cqi);
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: var(--ui-setting-value-weight, 600);
     line-height: 1.2;
     color: $color-text;
