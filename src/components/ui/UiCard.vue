@@ -18,13 +18,18 @@ withDefaults(defineProps<{
   emptyText?: string
   /** Прибрати падінги вмісту — коли всередині своя сітка на всю ширину. */
   isFlush?: boolean
-}>(), { isEmpty: false, isFlush: false })
+  /**
+   * Обʼєм: звичайна; піднята — головна плашка, що має виділятися; вдавлена — підкладка
+   * під групу полів чи вторинну інформацію. Вигляд — ручки `--ui-card-raised-*`, `--ui-card-inset-*`.
+   */
+  variant?: 'default' | 'raised' | 'inset'
+}>(), { isEmpty: false, isFlush: false, variant: 'default' })
 </script>
 
 <template>
-  <section class="ui-card">
+  <section class="ui-card" :class="variant !== 'default' && `ui-card--${variant}`">
     <h2 class="ui-card__title">
-      <component :is="icon" v-if="icon" :size="15" />
+      <span v-if="icon" class="ui-card__icon"><component :is="icon" :size="15" /></span>
       {{ title }}
       <UiCount v-if="count" :value="count" />
 
@@ -49,15 +54,40 @@ withDefaults(defineProps<{
   border-radius: var(--ui-card-radius, 12px);
   box-shadow: var(--ui-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.03));
 
+  &--raised {
+    box-shadow: var(--ui-card-raised-shadow, var(--ui-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.03)));
+  }
+
+  &--inset {
+    background: var(--ui-card-inset-bg, #{$color-page-bg});
+    box-shadow: var(--ui-card-inset-shadow, none);
+  }
+
   &__title {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--ui-caption-size, 12px);
-    font-weight: var(--ui-caption-weight, 600);
+    min-height: var(--ui-card-title-height, 0px);
+    // h2 без браузерних полів: у проєкті без скидання стилів заголовок інакше відʼїжджав від верху картки.
+    margin: 0;
+    font-size: var(--ui-card-title-size, var(--ui-caption-size, 12px));
+    font-weight: var(--ui-card-title-weight, var(--ui-caption-weight, 600));
     text-transform: var(--ui-caption-transform, uppercase);
     letter-spacing: var(--ui-caption-spacing, 0.06em);
-    color: $color-muted;
+    color: var(--ui-card-title-color, #{$color-muted});
+  }
+
+  // Іконка заголовка; ручками — підкладка (`--ui-card-icon-bg`, розмір, радіус).
+  &__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--ui-card-icon-size, auto);
+    height: var(--ui-card-icon-size, auto);
+    border-radius: var(--ui-card-icon-radius, 0);
+    background: var(--ui-card-icon-bg, transparent);
+    color: var(--ui-card-icon-color, inherit);
   }
 
   // Дія притиснута до правого краю заголовка. Порожній span нічого не займає,

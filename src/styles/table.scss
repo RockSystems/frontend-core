@@ -334,6 +334,7 @@ body.t-resizing {
   margin-top: 2px;
   overflow: hidden;
   font-size: 12px;
+  font-weight: var(--ui-table-sub-weight, inherit);
   line-height: 16px;
   color: $color-muted;
   text-overflow: ellipsis;

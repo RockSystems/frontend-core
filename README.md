@@ -64,6 +64,12 @@ plugins: [frontendCore(), /* ... */],
 - `searchVariants` (необов'язково): той самий запит в іншій розкладці, напр. `query => [uk.fromEn(query), uk.toEn(query)]` з `convert-layout/uk`. Пошук у списку в памʼяті (`useFuzzySearch`, `FilterSelect` без `fetchPage`, `SearchHelper.variants`) шукає й за ним; серверний — ні. Без нього — лише як набрали.
 - `tableView` (необов'язково): своє сховище виду таблиць «розгорнутий / стиснутий» (`get`, `set`), напр. в акаунті. Без нього ядро памʼятає вибір у браузері, кнопка працює й так. Підписи кнопки — `labels.tableView`.
 
+## Пресет «Мʼякий» і дизайн-система
+
+Готовий вигляд — один рядок у точці входу після `table.scss`: `import '@/_shared/styles/presets/soft.scss'`. Пресет задає ручки `--ui-*` (нижче) і пастелі `--ui-pastel-*`, світлу й темну (`data-theme="dark"` на `<html>`). Як будувати екрани з блоків кіта — [docs/design-system.md](docs/design-system.md). Без пресета вигляд колишній.
+
+Блоки кіта для мʼякого вигляду: `UiCard` (`variant`: звичайна, `raised`, `inset`), `UiSettingCard` (значення + підпис + дії), `UiKpiGrid`, `UiTableCard`, `FiltersBar`, `UiSegmented`, `UiBadge`, `ModalCard`, `DateRangeField`, `UiToaster` (тости зі стабільною стопкою).
+
 ## Ручки вигляду (необовʼязково)
 
 Радіуси, рамки, тіні й фони поверхонь і контролів ядро бере з CSS-змінних `--ui-*` із запасним значенням: проєкт, що їх не задає, виглядає як раніше. Проєкт задає їх у себе на `:root` (чи на темі), без правок ядра й без боротьби зі scoped-стилями. Кожна ручка обовʼязково із запасним значенням — це перевіряє `tests/core/boundaries.test.ts`.
@@ -78,6 +84,8 @@ plugins: [frontendCore(), /* ... */],
 - Підписи (шапка таблиці, заголовок `UiCard` і `ModalSection`, міксин `sectionCaption`, бейдж з `isCaps`): `--ui-caption-transform`, `--ui-caption-spacing`, `--ui-caption-size`, `--ui-caption-weight`; бейдж ще `--ui-badge-size`, `--ui-badge-weight`, `--ui-badge-spacing`, `--ui-badge-padding`.
 - Розміри: таблиця `--ui-table-font-size`, `--ui-table-head-size`, `--ui-table-head-weight`, `--ui-table-head-py`, `--ui-table-cell-py`, `--ui-table-cell-px` (відступи й шапки, й комірок — одна змінна, тож щільність без щілин); картка `--ui-card-padding`, `--ui-card-gap`; показники `--ui-kpi-padding`, `--ui-kpi-gap`, `--ui-kpi-align`, `--ui-kpi-icon-size`, `--ui-kpi-body-direction` (`column-reverse` — підпис над числом), `--ui-kpi-body-gap`, `--ui-kpi-label-size`; кнопки `--ui-button-height`, `--ui-button-height-sm`, `--ui-button-px`; поля `--ui-control-height`, `--ui-control-px`.
 - Вибір варіанта (`RadioSegmentFormInput`): `--ui-choice-track-bg`, `--ui-choice-track-padding`, `--ui-choice-track-shadow`, `--ui-choice-radius`, `--ui-choice-item-radius`, `--ui-choice-gap`, `--ui-choice-overlap`, `--ui-choice-border`, `--ui-choice-bg`, `--ui-choice-color`, `--ui-choice-hover-bg`, `--ui-choice-active-bg`, `--ui-choice-active-border-color`, `--ui-choice-active-color`, `--ui-choice-active-shadow`.
+- Шапка картки (`UiCard`): `--ui-card-title-size`, `--ui-card-title-weight`, `--ui-card-title-color`, `--ui-card-title-height`, `--ui-card-icon-size`, `--ui-card-icon-radius`, `--ui-card-icon-bg`, `--ui-card-icon-color`; обʼєм `--ui-card-raised-shadow`, `--ui-card-inset-bg`, `--ui-card-inset-shadow`; `UiSettingCard` — `--ui-setting-value-size`, `--ui-setting-value-weight`.
+- Інше: бейдж `--ui-badge-dot`; сітка показників `--ui-kpi-grid-gap`; смуга фільтрів `--ui-filters-padding`, `--ui-filters-bg`, `--ui-filters-border`, `--ui-filters-shadow`; пункт перемикача `--ui-segment-item-padding`; таблиця `--ui-table-stripe-bg` (зебра), `--ui-table-key-weight`, `--ui-table-sub-weight`; модалка `--ui-modal-padding`, `--ui-modal-gap`, `--ui-modal-title-size`, `--ui-modal-header-pb`, `--ui-modal-footer-pt`, `--ui-modal-divider`; вибір дат `--ui-date-*` (дні, діапазон, сьогодні, навігація, пресети).
 - Спливні вікна (`UiPopover`, список `FilterSelect`, `MonthField`): `--ui-popover-border`, `--ui-popover-radius`, `--ui-popover-shadow`. Модалка (`BaseModal`): `--ui-modal-border`, `--ui-modal-radius`, `--ui-modal-shadow`. Бейдж: `--ui-badge-radius`.
 
 Свій варіант кнопки (`<UiButton variant="violet">`) проєкт описує глобально. Селектор `.ui-btn.ui-btn--violet.ui-btn--violet`: scoped-стилі кнопки в ядрі сильніші за один клас.

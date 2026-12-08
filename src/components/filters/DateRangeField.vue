@@ -457,12 +457,12 @@ function clear(): void {
 
   &__item {
     width: 100%;
-    padding: 6px 10px;
+    padding: var(--ui-date-preset-padding, 6px 10px);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--ui-date-preset-radius, 8px);
     background: none;
     text-align: left;
-    font-size: 12px;
+    font-size: var(--ui-date-preset-size, 12px);
     color: $color-text;
     transition: background 0.12s ease;
 
@@ -544,11 +544,12 @@ function clear(): void {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    border: 1px solid $color-border;
-    border-radius: 8px;
-    background: $color-surface;
+    width: var(--ui-date-nav-size, 26px);
+    height: var(--ui-date-nav-size, 26px);
+    border: 1px solid var(--ui-date-nav-border-color, #{$color-border});
+    border-radius: var(--ui-date-nav-radius, 8px);
+    background: var(--ui-date-nav-bg, #{$color-surface});
+    box-shadow: var(--ui-date-nav-shadow, none);
     color: $color-text;
 
     &:hover { border-color: rgba(0, 0, 0, 0.2); }
@@ -597,28 +598,31 @@ function clear(): void {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 28px;
+    width: var(--ui-date-day-width, 30px);
+    height: var(--ui-date-day-height, 28px);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--ui-date-day-radius, 8px);
     background: none;
-    font-size: 12px;
+    font-size: var(--ui-date-day-size, 12px);
     color: $color-text;
     font-variant-numeric: tabular-nums;
     transition: background 0.1s ease, color 0.1s ease;
 
-    &:hover { background: $color-accent-dim; }
+    &:hover { background: var(--ui-date-hover-bg, #{$color-accent-dim}); }
 
     // Поза поточним місяцем — приглушено.
     &[data-outside-view] { color: $color-muted; opacity: 0.5; }
 
     // Сьогодні — тонке кільце.
-    &[data-today] { box-shadow: inset 0 0 0 1px $color-border; }
+    &[data-today] {
+      box-shadow: var(--ui-date-today-shadow, inset 0 0 0 1px #{$color-border});
+      font-weight: var(--ui-date-today-weight, inherit);
+    }
 
     // Усередині діапазону — м'який фон, прямокутник (краї скруглить start/end).
     &[data-highlighted],
     &[data-selected] {
-      background: $color-accent-dim;
+      background: var(--ui-date-range-bg, #{$color-accent-dim});
       border-radius: 0;
     }
 
@@ -627,9 +631,12 @@ function clear(): void {
     &[data-selection-end] {
       background: $color-selected;
       color: $color-on-selected;
+      box-shadow: var(--ui-date-end-shadow, none);
     }
-    &[data-selection-start] { border-radius: 8px 0 0 8px; }
-    &[data-selection-end] { border-radius: 0 8px 8px 0; }
+    &[data-selection-start] { border-radius: var(--ui-date-day-radius, 8px) 0 0 var(--ui-date-day-radius, 8px); }
+    &[data-selection-end] { border-radius: 0 var(--ui-date-day-radius, 8px) var(--ui-date-day-radius, 8px) 0; }
+    // Діапазон з одного дня — обидва кінці скруглені.
+    &[data-selection-start][data-selection-end] { border-radius: var(--ui-date-day-radius, 8px); }
 
     &[data-disabled] { color: $color-muted; opacity: 0.35; pointer-events: none; }
   }
@@ -689,9 +696,9 @@ function clear(): void {
 .drf-pop {
   z-index: 1000;
   background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  border: var(--ui-popover-border, 1px solid #{$color-border});
+  border-radius: var(--ui-popover-radius, 12px);
+  box-shadow: var(--ui-popover-shadow, 0 10px 30px rgba(0, 0, 0, 0.16));
   overflow: hidden;
 }
 </style>
