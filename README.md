@@ -64,6 +64,19 @@ plugins: [frontendCore(), /* ... */],
 - `searchVariants` (необов'язково): той самий запит в іншій розкладці, напр. `query => [uk.fromEn(query), uk.toEn(query)]` з `convert-layout/uk`. Пошук у списку в памʼяті (`useFuzzySearch`, `FilterSelect` без `fetchPage`, `SearchHelper.variants`) шукає й за ним; серверний — ні. Без нього — лише як набрали.
 - `tableView` (необов'язково): своє сховище виду таблиць «розгорнутий / стиснутий» (`get`, `set`), напр. в акаунті. Без нього ядро памʼятає вибір у браузері, кнопка працює й так. Підписи кнопки — `labels.tableView`.
 
+## Ручки вигляду (необовʼязково)
+
+Радіуси, рамки, тіні й фони поверхонь і контролів ядро бере з CSS-змінних `--ui-*` із запасним значенням: проєкт, що їх не задає, виглядає як раніше. Проєкт задає їх у себе на `:root` (чи на темі), без правок ядра й без боротьби зі scoped-стилями. Кожна ручка обовʼязково із запасним значенням — це перевіряє `tests/core/boundaries.test.ts`.
+
+- Картки (`UiCard`, `UiTableCard`, `FiltersBar`, картки `UiKpiGrid`): `--ui-card-bg`, `--ui-card-border` (уся рамка, напр. `none`), `--ui-card-radius`, `--ui-card-shadow`.
+- Показники (`UiKpiGrid`): `--ui-kpi-radius`, `--ui-kpi-icon-radius`, `--ui-kpi-icon-bg`, `--ui-kpi-icon-color`, `--ui-kpi-value-size`, `--ui-kpi-value-weight`. Задані на одній картці, діють лише на неї.
+- Кнопки (`UiButton`, крім `primary` — її вигляд дає `buttonPrimary` проєкту): `--ui-button-bg`, `--ui-button-border-color`, `--ui-button-radius`, `--ui-button-shadow`.
+- Поля (`SmartField`, `DateFormInput`, `UiSearchInput`): `--ui-control-bg`, `--ui-control-border-color`, `--ui-control-radius`, `--ui-control-shadow`.
+- Фільтри-плашки (`FilterSelect`, `DateRangeField`, `MonthField`): `--ui-chip-bg`, `--ui-chip-border-color`, `--ui-chip-radius`, `--ui-chip-shadow`; заповнений фільтр — `--ui-chip-active-bg`, `--ui-chip-active-border-color`, `--ui-chip-active-shadow`.
+- Перемикачі (`UiSegmented`; обраний пункт і в `UiPageTabs`): `--ui-segment-bg`, `--ui-segment-border`, `--ui-segment-radius`, `--ui-segment-shadow`, `--ui-segment-item-radius`, `--ui-segment-active-bg`, `--ui-segment-active-shadow`, `--ui-segment-active-border-color`.
+- Таблиця (`styles/table.scss`): `--ui-table-head-bg`, `--ui-table-head-border`, `--ui-table-row-border`, `--ui-table-hover-bg`, `--ui-table-totals-bg`, `--ui-table-totals-border`.
+- Спливні вікна (`UiPopover`, список `FilterSelect`, `MonthField`): `--ui-popover-border`, `--ui-popover-radius`, `--ui-popover-shadow`. Модалка (`BaseModal`): `--ui-modal-border`, `--ui-modal-radius`, `--ui-modal-shadow`. Бейдж: `--ui-badge-radius`.
+
 Свій варіант кнопки (`<UiButton variant="violet">`) проєкт описує глобально. Селектор `.ui-btn.ui-btn--violet.ui-btn--violet`: scoped-стилі кнопки в ядрі сильніші за один клас.
 
 ## Як змінювати ядро

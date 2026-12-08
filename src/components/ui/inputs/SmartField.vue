@@ -143,9 +143,10 @@ const errorsId = `${inputId}-errors`;
   textarea {
     width: 100%;
     padding: 8px 10px;
-    border: 1px solid $color-border;
-    border-radius: $radius;
-    background: $color-surface;
+    border: 1px solid var(--ui-control-border-color, #{$color-border});
+    border-radius: var(--ui-control-radius, #{$radius});
+    background: var(--ui-control-bg, #{$color-surface});
+    box-shadow: var(--ui-control-shadow, none);
     color: $color-text;
     font-size: 14px;
     font-weight: 400;

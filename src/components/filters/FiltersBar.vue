@@ -110,9 +110,10 @@ const showSearch = computed(() => props.searchPlaceholder !== undefined)
   // фільтрів (праве — у кінці рядка, нижнє — в останньому рядку). Інакше фільтр,
   // що влазить упритул, переносився б через своє праве поле.
   padding: 12px 4px 2px 16px;
-  background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
+  background: var(--ui-card-bg, #{$color-surface});
+  border: var(--ui-card-border, 1px solid #{$color-border});
+  border-radius: var(--ui-card-radius, 12px);
+  box-shadow: var(--ui-card-shadow, none);
 
   // Кожен фільтр — прямий нащадок картки, свій чи з #chips (тому :deep).
   // Відступи — полями: gap між рядковими елементами не працює.

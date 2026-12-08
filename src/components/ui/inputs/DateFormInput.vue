@@ -59,9 +59,9 @@ const labels = SharedConfig.get().labels
     justify-content: center;
     width: 32px;
 
-    border: 1px solid $color-border;
-    border-radius: $radius;
-    background: $color-surface;
+    border: 1px solid var(--ui-control-border-color, #{$color-border});
+    border-radius: var(--ui-control-radius, #{$radius});
+    background: var(--ui-control-bg, #{$color-surface});
     color: $color-muted;
 
     transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;

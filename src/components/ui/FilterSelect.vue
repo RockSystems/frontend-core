@@ -295,9 +295,10 @@ function onSelect(value: unknown): void {
     height: 32px;
     max-width: 220px;
     padding: 0 10px;
-    background: $color-surface;
-    border: 1px solid $color-border;
-    border-radius: 999px;
+    background: var(--ui-chip-bg, #{$color-surface});
+    border: 1px solid var(--ui-chip-border-color, #{$color-border});
+    border-radius: var(--ui-chip-radius, 999px);
+    box-shadow: var(--ui-chip-shadow, none);
     font-size: 12px;
     color: $color-text;
     transition: border-color 0.15s ease, background 0.15s ease;
@@ -317,8 +318,9 @@ function onSelect(value: unknown): void {
     // padding-right — місце під хрестик, щоб текст під нього не заповзав.
     &--filled {
       padding-right: 26px;
-      background: $color-accent-dim;
-      border-color: $color-accent;
+      background: var(--ui-chip-active-bg, #{$color-accent-dim});
+      border-color: var(--ui-chip-active-border-color, #{$color-accent});
+      box-shadow: var(--ui-chip-active-shadow, none);
       color: $color-accent-ink;
 
       &:hover:not(:disabled) { border-color: $color-accent; }
@@ -374,9 +376,9 @@ function onSelect(value: unknown): void {
   // список ніколи не вилізе за екран, а почне скролитись.
   max-height: min(320px, var(--reka-popper-available-height, 320px));
   background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  border: var(--ui-popover-border, 1px solid #{$color-border});
+  border-radius: var(--ui-popover-radius, 10px);
+  box-shadow: var(--ui-popover-shadow, 0 4px 16px rgba(0, 0, 0, 0.1));
   overflow: hidden;
 }
 

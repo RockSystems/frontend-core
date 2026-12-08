@@ -54,9 +54,10 @@ const link = SharedConfig.get().link
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid $color-border;
-  border-radius: $radius;
-  background: $color-surface;
+  border: 1px solid var(--ui-button-border-color, #{$color-border});
+  border-radius: var(--ui-button-radius, #{$radius});
+  background: var(--ui-button-bg, #{$color-surface});
+  box-shadow: var(--ui-button-shadow, none);
   color: $color-text;
   font-size: 13px;
   font-weight: 600;
@@ -89,6 +90,7 @@ const link = SharedConfig.get().link
   // Ghost — вторинна (Скасувати / Закрити): прозоріша за дефолт.
   &--ghost {
     border-color: transparent;
+    box-shadow: none;
     background: transparent;
     color: $color-muted;
 
@@ -98,6 +100,7 @@ const link = SharedConfig.get().link
   // Danger — руйнівна дія. Мʼякий червоний, а не заливка: кнопка «Видалити»
   // стоїть у футері поруч зі «Скасувати» і не має перетягувати увагу.
   &--danger {
+    box-shadow: none;
     background: color-mix(in srgb, $color-danger 6%, transparent);
     border-color: color-mix(in srgb, $color-danger 25%, transparent);
     color: $color-danger;

@@ -18,7 +18,7 @@
     bottom: 0;
     z-index: 2;
 
-    td { border-top: 1px solid $color-border; }
+    td { border-top: var(--ui-table-row-border, 1px solid #{$color-border}); }
   }
 
   &__th {
@@ -32,8 +32,8 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: $color-muted;
-    background: $color-page-bg;
-    border-bottom: 1px solid $color-border;
+    background: var(--ui-table-head-bg, #{$color-page-bg});
+    border-bottom: var(--ui-table-head-border, 1px solid #{$color-border});
     white-space: nowrap;
 
     &--toggle { width: 32px; padding: 0; }
@@ -45,7 +45,7 @@
     position: relative;
     transition: background 0.1s ease;
 
-    &:hover { background: $color-page-bg; }
+    &:hover { background: var(--ui-table-hover-bg, #{$color-page-bg}); }
 
     &--details {
       background: $color-page-bg;
@@ -53,8 +53,8 @@
     }
 
     &--totals {
-      background: $color-page-bg;
-      border-top: 2px solid $color-border;
+      background: var(--ui-table-totals-bg, #{$color-page-bg});
+      border-top: var(--ui-table-totals-border, 2px solid #{$color-border});
     }
 
     &--skeleton:hover { background: transparent; }
@@ -62,7 +62,7 @@
 
   &__td {
     padding: $table-cell-padding-y $table-cell-padding-x;
-    border-bottom: 1px solid $color-border;
+    border-bottom: var(--ui-table-row-border, 1px solid #{$color-border});
     vertical-align: middle;
     font-size: 13px;
 

@@ -121,11 +121,9 @@ useHotkey('Escape', (event) => {
   gap: 16px;
 
   background-color: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
-  box-shadow:
-    0 1px 2px rgba(15, 20, 30, 0.04),
-    0 12px 32px rgba(15, 20, 30, 0.08);
+  border: var(--ui-modal-border, 1px solid #{$color-border});
+  border-radius: var(--ui-modal-radius, 12px);
+  box-shadow: var(--ui-modal-shadow, 0 1px 2px rgba(15, 20, 30, 0.04), 0 12px 32px rgba(15, 20, 30, 0.08));
 
   @include bigMobile() {
     max-width: none;

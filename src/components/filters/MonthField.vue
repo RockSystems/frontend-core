@@ -187,9 +187,10 @@ function clear(): void {
   height: 32px;
   padding: 0 10px;
 
-  background: $color-page-bg;
-  border: 1px solid $color-border;
-  border-radius: 8px;
+  background: var(--ui-chip-bg, #{$color-page-bg});
+  border: 1px solid var(--ui-chip-border-color, #{$color-border});
+  border-radius: var(--ui-chip-radius, 8px);
+  box-shadow: var(--ui-chip-shadow, none);
   color: $color-text;
   font-size: 13px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -301,9 +302,9 @@ function clear(): void {
   width: 260px;
 
   background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  border: var(--ui-popover-border, 1px solid #{$color-border});
+  border-radius: var(--ui-popover-radius, 12px);
+  box-shadow: var(--ui-popover-shadow, 0 10px 30px rgba(0, 0, 0, 0.16));
   overflow: hidden;
 }
 </style>

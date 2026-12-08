@@ -44,10 +44,10 @@ withDefaults(defineProps<{
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  background: var(--ui-card-bg, #{$color-surface});
+  border: var(--ui-card-border, 1px solid #{$color-border});
+  border-radius: var(--ui-card-radius, 12px);
+  box-shadow: var(--ui-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.03));
 
   &__title {
     display: flex;

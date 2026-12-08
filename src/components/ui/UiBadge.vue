@@ -37,7 +37,7 @@ withDefaults(defineProps<{
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 999px;
+  border-radius: var(--ui-badge-radius, 999px);
   white-space: nowrap;
   line-height: 1.4;
 

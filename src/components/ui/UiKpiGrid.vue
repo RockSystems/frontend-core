@@ -51,10 +51,10 @@ withDefaults(defineProps<{
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    background: $color-surface;
-    border: 1px solid $color-border;
-    border-radius: 10px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    background: var(--ui-card-bg, #{$color-surface});
+    border: var(--ui-card-border, 1px solid #{$color-border});
+    border-radius: var(--ui-kpi-radius, 10px);
+    box-shadow: var(--ui-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.03));
   }
 
   &__icon {
@@ -63,9 +63,9 @@ withDefaults(defineProps<{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    background: $color-accent-dim;
-    color: $color-accent-ink;
+    border-radius: var(--ui-kpi-icon-radius, 8px);
+    background: var(--ui-kpi-icon-bg, #{$color-accent-dim});
+    color: var(--ui-kpi-icon-color, #{$color-accent-ink});
     flex-shrink: 0;
 
     &--positive { background: color-mix(in srgb, $color-green 12%, transparent); color: $color-green-ink; }
@@ -88,8 +88,8 @@ withDefaults(defineProps<{
   &__value {
     // Велика сума у вузькій картці не обрізається, а дрібнішає: при 11.5cqi
     // «999 999 999,99 ₴» якраз займає всю ширину. Ширша картка — звичайні 16px.
-    font-size: min(16px, 11.5cqi);
-    font-weight: 700;
+    font-size: var(--ui-kpi-value-size, min(16px, 11.5cqi));
+    font-weight: var(--ui-kpi-value-weight, 700);
     color: $color-text;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
@@ -136,10 +136,10 @@ withDefaults(defineProps<{
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 12px;
 
-    .ui-kpi__card { gap: 12px; padding: 14px 16px; border-radius: 12px; }
-    .ui-kpi__icon { width: 36px; height: 36px; border-radius: 10px; }
+    .ui-kpi__card { gap: 12px; padding: 14px 16px; border-radius: var(--ui-kpi-radius, 12px); }
+    .ui-kpi__icon { width: 36px; height: 36px; border-radius: var(--ui-kpi-icon-radius, 10px); }
     .ui-kpi__body { gap: 4px; }
-    .ui-kpi__value { font-size: min(22px, 11.5cqi); line-height: 1.1; }
+    .ui-kpi__value { font-size: var(--ui-kpi-value-size, min(22px, 11.5cqi)); line-height: 1.1; }
     .ui-kpi__label { font-size: 12px; }
     .ui-kpi__skeleton { width: 72px; height: 22px; border-radius: 6px; }
   }

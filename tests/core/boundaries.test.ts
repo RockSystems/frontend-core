@@ -172,4 +172,14 @@ describe('core boundaries', () => {
 
     expect(failures, 'Колір рахується функцією Sass: замініть на color-mix()').toEqual([])
   })
+
+  it('every component style hook (--ui-*) falls back to the current look', () => {
+    // Проєкт, що не задає `--ui-*` (Rockwheel), має виглядати як раніше: кожна ручка — із
+    // запасним значенням, `var(--ui-card-radius, 12px)`, а не голе `var(--ui-card-radius)`.
+    const bare = styles.flatMap(({ name, css }) =>
+      [...withoutComments(css).matchAll(/var\(\s*(--ui-[a-z-]+)\s*\)/g)].map(match => `${name}: ${match[1]}`),
+    )
+
+    expect(bare, 'Ручка без запасного значення змінить вигляд проєктів, що її не задають').toEqual([])
+  })
 })

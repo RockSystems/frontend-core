@@ -72,8 +72,9 @@ const pathname = computed(() => currentPath?.() ?? window.location.pathname)
     &:hover { color: $color-text; }
 
     &--active {
-      border-color: $color-border;
-      background: $color-surface;
+      border-color: var(--ui-segment-active-border-color, #{$color-border});
+      background: var(--ui-segment-active-bg, #{$color-surface});
+      box-shadow: var(--ui-segment-active-shadow, none);
       color: $color-text;
       font-weight: 600;
     }

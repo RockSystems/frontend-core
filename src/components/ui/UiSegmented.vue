@@ -86,9 +86,10 @@ function onKeydown(event: KeyboardEvent): void {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  background: $color-page-bg;
-  border: 1px solid $color-border;
-  border-radius: 8px;
+  background: var(--ui-segment-bg, #{$color-page-bg});
+  border: var(--ui-segment-border, 1px solid #{$color-border});
+  border-radius: var(--ui-segment-radius, 8px);
+  box-shadow: var(--ui-segment-shadow, none);
 
   &__item {
     display: inline-flex;
@@ -96,7 +97,7 @@ function onKeydown(event: KeyboardEvent): void {
     gap: 6px;
     padding: 5px 12px;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--ui-segment-item-radius, 6px);
     background: transparent;
     font-size: 12px;
     color: $color-muted;
@@ -113,10 +114,10 @@ function onKeydown(event: KeyboardEvent): void {
     // Нейтральний активний — біла плашка з тінню: колір тут уже зайнятий
     // рештою інтерфейсу (фільтри, періоди).
     &--active {
-      background: $color-surface;
+      background: var(--ui-segment-active-bg, #{$color-surface});
       color: $color-text;
       font-weight: 600;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      box-shadow: var(--ui-segment-active-shadow, 0 1px 2px rgba(0, 0, 0, 0.06));
     }
 
     // Тоновані — як бейдж того ж значення, плюс обвідка чорнилом. Обвідка
