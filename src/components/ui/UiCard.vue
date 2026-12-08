@@ -42,8 +42,8 @@ withDefaults(defineProps<{
 .ui-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--ui-card-gap, 12px);
+  padding: var(--ui-card-padding, 16px);
   background: var(--ui-card-bg, #{$color-surface});
   border: var(--ui-card-border, 1px solid #{$color-border});
   border-radius: var(--ui-card-radius, 12px);
@@ -53,10 +53,10 @@ withDefaults(defineProps<{
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: var(--ui-caption-size, 12px);
+    font-weight: var(--ui-caption-weight, 600);
+    text-transform: var(--ui-caption-transform, uppercase);
+    letter-spacing: var(--ui-caption-spacing, 0.06em);
     color: $color-muted;
   }
 

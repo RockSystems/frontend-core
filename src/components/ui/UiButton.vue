@@ -69,8 +69,8 @@ const link = SharedConfig.get().link
 
   // 36px — нижче межі 44px для пальця, тож на тач-екранах розширюємо саму
   // кнопку, а не тільки її вигляд.
-  &--md { height: 36px; padding: 0 16px; }
-  &--sm { height: 32px; padding: 0 12px; font-size: 12px; }
+  &--md { height: var(--ui-button-height, 36px); padding: 0 var(--ui-button-px, 16px); }
+  &--sm { height: var(--ui-button-height-sm, 32px); padding: 0 12px; font-size: 12px; }
   &--xs { height: 24px; padding: 0 10px; font-size: 12px; font-weight: 400; gap: 4px; }
 
   @media (hover: none) {

@@ -42,12 +42,12 @@ withDefaults(defineProps<{
   line-height: 1.4;
 
   &--caps {
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    text-transform: var(--ui-caption-transform, uppercase);
+    letter-spacing: var(--ui-badge-spacing, 0.04em);
   }
 
-  &--sm { padding: 2px 8px;  font-size: 10px; font-weight: 700; }
-  &--md { padding: 2px 8px;  font-size: 11px; font-weight: 600; }
+  &--sm { padding: var(--ui-badge-padding, 2px 8px); font-size: var(--ui-badge-size, 10px); font-weight: var(--ui-badge-weight, 700); }
+  &--md { padding: var(--ui-badge-padding, 2px 8px); font-size: var(--ui-badge-size, 11px); font-weight: var(--ui-badge-weight, 600); }
   &--lg { padding: 4px 12px; font-size: 12px; font-weight: 600; }
 
   &--neutral { background: $color-neutral-soft; color: $color-neutral-ink; }

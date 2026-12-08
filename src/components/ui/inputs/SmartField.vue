@@ -142,7 +142,8 @@ const errorsId = `${inputId}-errors`;
   select,
   textarea {
     width: 100%;
-    padding: 8px 10px;
+    min-height: var(--ui-control-height, 0px);
+    padding: 8px var(--ui-control-px, 10px);
     border: 1px solid var(--ui-control-border-color, #{$color-border});
     border-radius: var(--ui-control-radius, #{$radius});
     background: var(--ui-control-bg, #{$color-surface});

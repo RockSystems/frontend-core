@@ -48,9 +48,9 @@ withDefaults(defineProps<{
 
   &__card {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
+    align-items: var(--ui-kpi-align, center);
+    gap: var(--ui-kpi-gap, 10px);
+    padding: var(--ui-kpi-padding, 10px 12px);
     background: var(--ui-card-bg, #{$color-surface});
     border: var(--ui-card-border, 1px solid #{$color-border});
     border-radius: var(--ui-kpi-radius, 10px);
@@ -58,8 +58,8 @@ withDefaults(defineProps<{
   }
 
   &__icon {
-    width: 32px;
-    height: 32px;
+    width: var(--ui-kpi-icon-size, 32px);
+    height: var(--ui-kpi-icon-size, 32px);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -77,8 +77,8 @@ withDefaults(defineProps<{
     // Довгий підпис переноситься, а числа сусідніх карток лишаються в одну лінію.
     align-self: flex-start;
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex-direction: var(--ui-kpi-body-direction, column);
+    gap: var(--ui-kpi-body-gap, 2px);
     flex: 1;
     min-width: 0;
     // Шрифт числа рахується від ширини картки (cqi), а не від самого числа.
@@ -119,7 +119,7 @@ withDefaults(defineProps<{
     flex-wrap: wrap;
     align-items: center;
     gap: 0 4px;
-    font-size: 11px;
+    font-size: var(--ui-kpi-label-size, 11px);
     color: $color-muted;
   }
 
@@ -136,11 +136,11 @@ withDefaults(defineProps<{
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 12px;
 
-    .ui-kpi__card { gap: 12px; padding: 14px 16px; border-radius: var(--ui-kpi-radius, 12px); }
-    .ui-kpi__icon { width: 36px; height: 36px; border-radius: var(--ui-kpi-icon-radius, 10px); }
-    .ui-kpi__body { gap: 4px; }
+    .ui-kpi__card { gap: var(--ui-kpi-gap, 12px); padding: var(--ui-kpi-padding, 14px 16px); border-radius: var(--ui-kpi-radius, 12px); }
+    .ui-kpi__icon { width: var(--ui-kpi-icon-size, 36px); height: var(--ui-kpi-icon-size, 36px); border-radius: var(--ui-kpi-icon-radius, 10px); }
+    .ui-kpi__body { gap: var(--ui-kpi-body-gap, 4px); }
     .ui-kpi__value { font-size: var(--ui-kpi-value-size, min(22px, 11.5cqi)); line-height: 1.1; }
-    .ui-kpi__label { font-size: 12px; }
+    .ui-kpi__label { font-size: var(--ui-kpi-label-size, 12px); }
     .ui-kpi__skeleton { width: 72px; height: 22px; border-radius: 6px; }
   }
 }
