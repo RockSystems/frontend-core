@@ -103,17 +103,17 @@
 
   &[data-type='success'] {
     border-left-color: $color-green;
-    [data-icon] { background: rgba($color-green, 0.12); color: $color-green-ink; }
+    [data-icon] { background: color-mix(in srgb, $color-green 12%, transparent); color: $color-green-ink; }
   }
 
   &[data-type='error'] {
     border-left-color: $color-danger;
-    [data-icon] { background: rgba($color-danger, 0.12); color: $color-danger; }
+    [data-icon] { background: color-mix(in srgb, $color-danger 12%, transparent); color: $color-danger; }
   }
 
   &[data-type='warning'] {
     border-left-color: $color-warning;
-    [data-icon] { background: rgba($color-warning, 0.12); color: $color-warning-ink; }
+    [data-icon] { background: color-mix(in srgb, $color-warning 12%, transparent); color: $color-warning-ink; }
   }
 
   &[data-type='info'] {

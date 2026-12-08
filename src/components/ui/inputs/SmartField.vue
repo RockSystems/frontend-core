@@ -75,7 +75,6 @@ const errorsId = `${inputId}-errors`;
 </template>
 
 <style lang="scss">
-@use "sass:color" as color;
 
 // Глобальные стили полей формы. SmartField — единственная обёртка инпутов,
 // поэтому стили инпутов живут здесь (а не в каждой модалке/фильтре).
@@ -154,7 +153,7 @@ const errorsId = `${inputId}-errors`;
 
     transition: border-color 120ms ease, box-shadow 120ms ease;
 
-    &:hover:not(:disabled) { border-color: color.adjust($color-border, $lightness: -6%); }
+    &:hover:not(:disabled) { border-color: color-mix(in srgb, $color-border, $color-text 7%); }
 
     &:focus {
       border-color: $color-accent;
@@ -183,7 +182,7 @@ const errorsId = `${inputId}-errors`;
 
       &:focus {
         border-color: $color-danger;
-        box-shadow: 0 0 0 3px rgba($color-danger, 0.15);
+        box-shadow: 0 0 0 3px color-mix(in srgb, $color-danger 15%, transparent);
       }
     }
   }

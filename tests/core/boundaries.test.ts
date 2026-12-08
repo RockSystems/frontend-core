@@ -151,4 +151,24 @@ describe('core boundaries', () => {
 
     expect(failures, 'Стиль бере те, чого немає в контракті: tests/fixtures/_tokens.scss').toEqual([])
   })
+
+  it('compiles when the project gives colors as CSS variables, so a theme can switch at runtime', () => {
+    // Той самий контракт, але кольори — `var(--…)`, як у проєкту з темною темою. Sass-функції
+    // кольору (`rgba($color-…)`, `color.adjust`) на такому значенні падають: лише `color-mix()`.
+    const contract = readFileSync(join(ROOT, 'tests/fixtures/_tokens.scss'), 'utf8')
+      .replaceAll('\r\n', '\n')
+      .replace(/^(\$color-([a-z-]+)):\s*#[0-9a-f]+;/gim, '$1: var(--$2);')
+    const failures = styles.flatMap(({ name, css }) => {
+      try {
+        sass.compileString(`${contract}\n${css}`, { logger: sass.Logger.silent })
+
+        return []
+      }
+      catch (error) {
+        return [`${name}: ${(error as Error).message.split('\n')[0]}`]
+      }
+    })
+
+    expect(failures, 'Колір рахується функцією Sass: замініть на color-mix()').toEqual([])
+  })
 })

@@ -100,9 +100,9 @@
     z-index: 0;
     background: linear-gradient(
         90deg,
-        rgba($color-accent, .04) 0%,
-        rgba($color-accent, .16) 50%,
-        rgba($color-accent, .04) 100%
+        color-mix(in srgb, $color-accent 4%, transparent) 0%,
+        color-mix(in srgb, $color-accent 16%, transparent) 50%,
+        color-mix(in srgb, $color-accent 4%, transparent) 100%
     );
     background-size: 200% 100%;
     animation: payroll-shimmer 1.4s linear infinite;

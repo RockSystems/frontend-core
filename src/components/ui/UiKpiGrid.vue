@@ -68,8 +68,8 @@ withDefaults(defineProps<{
     color: $color-accent-ink;
     flex-shrink: 0;
 
-    &--positive { background: rgba($color-green, 0.12); color: $color-green-ink; }
-    &--negative { background: rgba($color-danger, 0.12); color: $color-danger; }
+    &--positive { background: color-mix(in srgb, $color-green 12%, transparent); color: $color-green-ink; }
+    &--negative { background: color-mix(in srgb, $color-danger 12%, transparent); color: $color-danger; }
     &--muted    { background: $color-page-bg; color: $color-muted; }
   }
 

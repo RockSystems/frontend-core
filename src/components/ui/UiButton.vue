@@ -48,7 +48,6 @@ const link = SharedConfig.get().link
 </template>
 
 <style scoped lang="scss">
-@use 'sass:color';
 
 .ui-btn {
   display: inline-flex;
@@ -81,7 +80,7 @@ const link = SharedConfig.get().link
 
   &--secondary:hover:not(:disabled) {
     background: $color-page-bg;
-    border-color: color.adjust($color-border, $lightness: -6%);
+    border-color: color-mix(in srgb, $color-border, $color-text 7%);
   }
 
   // Вигляд головної кнопки — бренд проєкту: міксин `buttonPrimary` у контракті.
@@ -99,13 +98,13 @@ const link = SharedConfig.get().link
   // Danger — руйнівна дія. Мʼякий червоний, а не заливка: кнопка «Видалити»
   // стоїть у футері поруч зі «Скасувати» і не має перетягувати увагу.
   &--danger {
-    background: rgba($color-danger, 0.06);
-    border-color: rgba($color-danger, 0.25);
+    background: color-mix(in srgb, $color-danger 6%, transparent);
+    border-color: color-mix(in srgb, $color-danger 25%, transparent);
     color: $color-danger;
 
     &:hover:not(:disabled) {
-      background: rgba($color-danger, 0.12);
-      border-color: rgba($color-danger, 0.4);
+      background: color-mix(in srgb, $color-danger 12%, transparent);
+      border-color: color-mix(in srgb, $color-danger 40%, transparent);
     }
   }
 
