@@ -133,7 +133,7 @@ function onKeydown(event: KeyboardEvent): void {
       &--#{$tone} {
         background: $soft;
         color: $ink;
-        box-shadow: inset 0 0 0 1px rgba($ink, 0.35);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, $ink 35%, transparent);
 
         &:hover { color: $ink; }
       }

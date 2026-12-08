@@ -160,9 +160,10 @@ describe('core boundaries', () => {
       .replace(/^(\$color-([a-z-]+)):\s*#[0-9a-f]+;/gim, '$1: var(--$2);')
     const failures = styles.flatMap(({ name, css }) => {
       try {
-        sass.compileString(`${contract}\n${css}`, { logger: sass.Logger.silent })
+        const out = sass.compileString(`${contract}\n${css}`, { logger: sass.Logger.silent }).css
 
-        return []
+        // Sass пропускає `rgba(var(--…), a)` як звичайний CSS, але браузер таке правило відкидає.
+        return /\b(rgba?|hsla?)\(\s*var\(/.test(out) ? [`${name}: rgba() над змінною — браузер відкине правило`] : []
       }
       catch (error) {
         return [`${name}: ${(error as Error).message.split('\n')[0]}`]
