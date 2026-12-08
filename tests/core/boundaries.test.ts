@@ -124,7 +124,9 @@ describe('core boundaries', () => {
     const allowed = /^rgba\((0, 0, 0|15, 20, 30), [\d.]+\)$/
     const whiteAllowed = ['src/components/ui/UiIconButton.vue', 'src/components/modals/ImageViewerModal.vue']
 
-    const offenders = styles.flatMap(({ name, css }) =>
+    // Пресет (`styles/presets/*`) — це і є підключувана палітра вигляду: його кольори — свідомий
+    // вибір, проєкт вмикає його сам. Решта ядра фарбує лише токенами.
+    const offenders = styles.filter(({ name }) => !name.startsWith('src/styles/presets/')).flatMap(({ name, css }) =>
       [...withoutComments(css).matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)$]*\)/g)]
         .map(match => match[0])
         .filter(literal => !allowed.test(literal) && !(whiteAllowed.includes(name) && literal === '#fff'))
@@ -176,7 +178,8 @@ describe('core boundaries', () => {
   it('every component style hook (--ui-*) falls back to the current look', () => {
     // Проєкт, що не задає `--ui-*` (Rockwheel), має виглядати як раніше: кожна ручка — із
     // запасним значенням, `var(--ui-card-radius, 12px)`, а не голе `var(--ui-card-radius)`.
-    const bare = styles.flatMap(({ name, css }) =>
+    // Пресет сам задає свої змінні (`--ui-pastel-*`), йому запасне значення не потрібне.
+    const bare = styles.filter(({ name }) => !name.startsWith('src/styles/presets/')).flatMap(({ name, css }) =>
       [...withoutComments(css).matchAll(/var\(\s*(--ui-[a-z-]+)\s*\)/g)].map(match => `${name}: ${match[1]}`),
     )
 

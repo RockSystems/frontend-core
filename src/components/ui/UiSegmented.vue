@@ -95,7 +95,7 @@ function onKeydown(event: KeyboardEvent): void {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 12px;
+    padding: var(--ui-segment-item-padding, 5px 12px);
     border: none;
     border-radius: var(--ui-segment-item-radius, 6px);
     background: transparent;

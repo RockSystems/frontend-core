@@ -41,6 +41,17 @@ withDefaults(defineProps<{
   white-space: nowrap;
   line-height: 1.4;
 
+  // Крапка-індикатор перед текстом (`--ui-badge-dot: block`); за замовчуванням її немає.
+  &::before {
+    display: var(--ui-badge-dot, none);
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: '';
+  }
+
   &--caps {
     text-transform: var(--ui-caption-transform, uppercase);
     letter-spacing: var(--ui-badge-spacing, 0.04em);

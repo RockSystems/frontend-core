@@ -109,7 +109,7 @@ const showSearch = computed(() => props.searchPlaceholder !== undefined)
   // Знизу й праворуч поля менші на відступ між фільтрами: його дають поля самих
   // фільтрів (праве — у кінці рядка, нижнє — в останньому рядку). Інакше фільтр,
   // що влазить упритул, переносився б через своє праве поле.
-  padding: 12px 4px 2px 16px;
+  padding: var(--ui-filters-padding, 12px 4px 2px 16px);
   background: var(--ui-card-bg, #{$color-surface});
   border: var(--ui-card-border, 1px solid #{$color-border});
   border-radius: var(--ui-card-radius, 12px);

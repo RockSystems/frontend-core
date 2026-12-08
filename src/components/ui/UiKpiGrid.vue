@@ -40,11 +40,11 @@ withDefaults(defineProps<{
 <style scoped lang="scss">
 .ui-kpi {
   display: grid;
+  gap: var(--ui-kpi-grid-gap, 8px);
   // auto-fit + minmax = рівно стільки колонок, скільки влазить. Медіазапити
   // під кожну кількість карток не потрібні. 200px — щоб «100 000 000,00 ₴»
   // вміщалась повним шрифтом.
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px;
 
   &__card {
     display: flex;
@@ -134,7 +134,7 @@ withDefaults(defineProps<{
 
   &--lg {
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 12px;
+    gap: var(--ui-kpi-grid-gap, 12px);
 
     .ui-kpi__card { gap: var(--ui-kpi-gap, 12px); padding: var(--ui-kpi-padding, 14px 16px); border-radius: var(--ui-kpi-radius, 12px); }
     .ui-kpi__icon { width: var(--ui-kpi-icon-size, 36px); height: var(--ui-kpi-icon-size, 36px); border-radius: var(--ui-kpi-icon-radius, 10px); }
