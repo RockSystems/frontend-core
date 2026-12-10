@@ -10,6 +10,11 @@
 export type RippleOptions = {
   /** Які елементи «капають»: `.ui-btn, .fs__trigger, …`. */
   selector: string
+  /**
+   * Де не «капати», хоч елемент і підходить під `selector`: кнопки, що зникають одразу після
+   * кліку (закрити модалку, пункт меню, що відкриває модалку), — інакше хвиля обривається.
+   */
+  exclude?: string
   /** Перемикач на льоту (дизайн-панель, налаштування). Без нього — завжди. */
   isEnabled?: () => boolean
   /** Тривалість розходження, мс. */
@@ -20,7 +25,8 @@ export type RippleRect = { left: number; top: number; width: number; height: num
 
 const DEFAULT_DURATION_MS = 420
 // Прозорість на старті: колір — currentColor, тож на світлій кнопці темна хвиля, на головній — біла.
-const DEFAULT_OPACITY = 0.16
+// Ледь помітна: ефект підтверджує натискання, а не привертає увагу.
+const DEFAULT_OPACITY = 0.07
 const DISABLED = ':disabled, [aria-disabled="true"], [data-disabled]'
 
 /** Коло з центром у точці кліку, що накриває весь елемент: радіус — до найдальшого кута. */
@@ -85,7 +91,7 @@ export function spawnRipple(host: HTMLElement, x: number, y: number, durationMs 
   const animation = wave.animate(
     [
       { opacity, offset: 0 },
-      { opacity, offset: 0.45 },
+      { opacity, offset: 0.3 },
       { opacity: 0, offset: 1 },
     ],
     { duration: durationMs, easing: 'linear' },
@@ -107,6 +113,7 @@ export function installRipple(options: RippleOptions, doc: Document = document):
     if (options.isEnabled && !options.isEnabled()) return
     const host = (event.target as Element | null)?.closest?.<HTMLElement>(options.selector)
     if (!host || host.matches(DISABLED)) return
+    if (options.exclude && host.closest(options.exclude)) return
     spawnRipple(host, event.clientX, event.clientY, options.durationMs)
   }
 

@@ -125,6 +125,9 @@ useHotkey('Escape', (event) => {
   border-radius: var(--ui-modal-radius, 12px);
   box-shadow: var(--ui-modal-shadow, 0 1px 2px rgba(15, 20, 30, 0.04), 0 12px 32px rgba(15, 20, 30, 0.08));
 
+  // Вузька (`<ModalCard size="sm">`): одне-два поля чи вибір із кількох варіантів.
+  &--sm { max-width: var(--ui-modal-sm-width, 400px); }
+
   @include bigMobile() {
     max-width: none;
     margin: auto 0;

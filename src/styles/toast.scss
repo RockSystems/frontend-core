@@ -152,3 +152,8 @@
 }
 
 [data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-swiping='true'] { transition: none; }
+
+// Розгорнута стопка: тости під закритим рушають на його місце одразу (useToasterInstantMove).
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-mounted='true'][data-expanded='true'][data-removed='false'] {
+  --y: translateY(calc(var(--lift) * (var(--offset) + var(--ui-toast-shift, 0px))));
+}

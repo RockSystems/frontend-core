@@ -292,7 +292,7 @@ function onSelect(value: unknown): void {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 32px;
+    height: var(--ui-chip-height, 32px);
     max-width: 220px;
     padding: 0 10px;
     background: var(--ui-chip-bg, #{$color-surface});
@@ -419,6 +419,10 @@ function onSelect(value: unknown): void {
   background: transparent;
   font-size: 13px;
   color: $color-text;
+
+  // Поле без рамки в рядку пошуку: фокус видно за курсором. Загальне кільце фокусу проєкту
+  // (`input:focus-visible`) сильніше за цей клас і малювало б тут прямокутник.
+  &:focus-visible { outline: none; }
 
   &::placeholder { color: $color-muted; }
 }

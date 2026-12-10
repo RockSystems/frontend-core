@@ -2,18 +2,48 @@
 // Ряд KPI-плашок над таблицею. Що показувати — вирішує фіча (своя computed
 // cards), кіт відповідає лише за вигляд і скелетон.
 
+import { useResizeObserver } from '@vueuse/core'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { UiKpiCardItem } from './uiKpi.types'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   cards: UiKpiCardItem[]
   /** lg — коли карток 3–4 і є місце на великі цифри; md — коли їх багато. */
   size?: 'md' | 'lg'
 }>(), { size: 'md' })
+
+// Рівні ряди (ручка `--ui-kpi-balance: 1`): стільки колонок, щоб ряди вийшли порівну, —
+// 8 карток стають 4 + 4, а не 6 + 2 з дірою. Найменша ширина картки та сама, що в CSS нижче.
+// Без ручки — auto-fit, як було.
+const MIN_WIDTH = { md: 200, lg: 220 } as const
+const root = useTemplateRef<HTMLElement>('root')
+const columns = ref<number | null>(null)
+
+function balance(): void {
+  const el = root.value
+  if (!el) return
+  const style = getComputedStyle(el)
+  if (style.getPropertyValue('--ui-kpi-balance').trim() !== '1' || !props.cards.length) {
+    columns.value = null
+    return
+  }
+  const gap = Number.parseFloat(style.columnGap) || 0
+  const fit = Math.max(1, Math.floor((el.clientWidth + gap) / (MIN_WIDTH[props.size] + gap)))
+  const rows = Math.ceil(props.cards.length / fit)
+  columns.value = Math.ceil(props.cards.length / rows)
+}
+
+useResizeObserver(root, balance)
+watch(() => [props.cards.length, props.size], balance)
+
+const gridStyle = computed(() =>
+  columns.value ? { gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))` } : undefined,
+)
 </script>
 
 <template>
-  <section class="ui-kpi" :class="`ui-kpi--${size}`">
-    <article v-for="card in cards" :key="card.key" class="ui-kpi__card">
+  <section ref="root" class="ui-kpi" :class="`ui-kpi--${size}`" :style="gridStyle">
+    <article v-for="card in cards" :key="card.key" class="ui-kpi__card" :data-pastel="card.pastel">
       <div class="ui-kpi__icon" :class="card.tone && `ui-kpi__icon--${card.tone}`">
         <component :is="card.icon" :size="18" />
       </div>
@@ -75,8 +105,12 @@ withDefaults(defineProps<{
   }
 
   &__body {
-    // Довгий підпис переноситься, а числа сусідніх карток лишаються в одну лінію.
-    align-self: flex-start;
+    // Довгий підпис переноситься, а числа сусідніх карток лишаються в одну лінію. Підпис над
+    // числом (`column-reverse`) — тіло на всю висоту картки й притиснуте донизу
+    // (`--ui-kpi-body-align: stretch`, `--ui-kpi-body-justify: flex-start`): підпис у два рядки
+    // інакше опускав число нижче, ніж у сусідів.
+    align-self: var(--ui-kpi-body-align, flex-start);
+    justify-content: var(--ui-kpi-body-justify, normal);
     display: flex;
     flex-direction: var(--ui-kpi-body-direction, column);
     gap: var(--ui-kpi-body-gap, 2px);

@@ -142,8 +142,11 @@ const errorsId = `${inputId}-errors`;
   select,
   textarea {
     width: 100%;
-    min-height: var(--ui-control-height, 0px);
-    padding: 8px var(--ui-control-px, 10px);
+    // Однорядкове поле — рівно `--ui-control-height`, як список і кнопка поруч: інакше висоту
+    // давали відступи й шрифт (39px у тексту, 41px у дати), і ряд полів у формі «стрибав».
+    // Без ручки — висота за вмістом, як було.
+    height: var(--ui-control-height, auto);
+    padding: var(--ui-control-py, 8px) var(--ui-control-px, 10px);
     border: 1px solid var(--ui-control-border-color, #{$color-border});
     border-radius: var(--ui-control-radius, #{$radius});
     background: var(--ui-control-bg, #{$color-surface});
@@ -169,7 +172,10 @@ const errorsId = `${inputId}-errors`;
     }
   }
 
+  // Багаторядкове — своєї висоти й зі своїми відступами: ручки висоти стосуються одного рядка.
   textarea {
+    height: auto;
+    padding-block: 8px;
     resize: vertical;
     min-height: 60px;
   }

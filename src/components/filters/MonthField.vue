@@ -28,6 +28,10 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   /** Чи можна повернутись до «нічого не обрано». */
   clearable?: boolean
+  /** Поле форми (`MonthFormInput`): на всю ширину й вигляду поля, а не пігулки фільтра. */
+  field?: boolean
+  id?: string
+  invalid?: boolean
 }>(), {
   placeholder: () => SharedConfig.get().labels.monthPlaceholder,
   clearable: true,
@@ -107,8 +111,15 @@ function clear(): void {
 <template>
   <PopoverRoot v-model:open="isOpen">
     <PopoverTrigger
+      :id="id"
       class="mf-trigger"
-      :class="{ 'mf-trigger--open': isOpen, 'mf-trigger--empty': modelValue === null }"
+      :class="{
+        'mf-trigger--open': isOpen,
+        'mf-trigger--empty': modelValue === null,
+        'mf-trigger--field': field,
+        'mf-trigger--invalid': invalid,
+      }"
+      :aria-invalid="invalid || undefined"
       :disabled="disabled || months?.length === 0"
     >
       <CalendarDays :size="14" />
@@ -213,6 +224,32 @@ function clear(): void {
   }
 
   &--empty .mf-trigger__label { color: $color-muted; }
+
+  // Поле форми — як решта полів (SmartField): ті самі ручки `--ui-control-*`, іконка праворуч.
+  &--field,
+  &--field.mf-trigger--empty {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    width: 100%;
+    height: var(--ui-control-height, 38px);
+    padding: 0 10px 0 var(--ui-control-px, 10px);
+    border-color: var(--ui-control-border-color, #{$color-border});
+    border-radius: var(--ui-control-radius, #{$radius});
+    background: var(--ui-control-bg, #{$color-surface});
+    box-shadow: var(--ui-control-shadow, none);
+    font-size: 14px;
+
+    &:hover { border-color: color-mix(in srgb, $color-border, $color-text 7%); box-shadow: var(--ui-control-shadow, none); }
+    &:focus-visible { outline: none; border-color: $color-accent; box-shadow: var(--ui-control-focus-shadow, 0 0 0 3px #{$color-accent-dim}); }
+  }
+
+  &--field.mf-trigger--open {
+    border-color: $color-accent;
+    box-shadow: var(--ui-control-focus-shadow, 0 0 0 3px #{$color-accent-dim});
+  }
+
+  &--invalid,
+  &--invalid:hover { border-color: $color-danger; }
 
   svg { color: $color-muted; flex-shrink: 0; }
 

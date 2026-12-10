@@ -32,9 +32,10 @@ const formatNumber = SharedConfig.get().formatNumber ?? NumberHelper.format
   padding: 8px 12px;
   border-top: 1px solid $color-border;
   background: $color-page-bg;
-  font-size: 13px;
+  // Службовий підпис — тихо, сірим і дрібніше: яскравий він читався як ще один рядок даних.
+  font-size: var(--ui-table-footer-size, 12px);
   font-variant-numeric: tabular-nums;
-  color: $color-text;
+  color: var(--ui-table-footer-color, #{$color-muted});
 
   &__spinner {
     color: $color-muted;

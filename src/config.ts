@@ -76,6 +76,10 @@ export type SharedLabels = {
     tableMore?: (count: number) => string
     /** Підказка обрізаної комірки: клік відкриває повний текст. Без неї — сам текст. */
     tableShowFull?: string
+    /** Підказка біля кнопки «затисни й тримай» (`UiHoldHint`): «Затисніть і втримайте кнопку». */
+    holdHint?: string
+    /** Значок годинника в полі часу (`TimeInput`): «Обрати час». */
+    pickTime?: string
     /** Рядок фільтрів. */
     resetFilters: string
     exportPreparing: string
@@ -173,6 +177,12 @@ export type SharedConfigValue = {
      * `kit` — список кита (`UiSelect`), оформлений як решта полів.
      */
     selectInput?: 'native' | 'kit'
+    /**
+     * Вигляд поля дати (`DateFormInput`, `DateTimeFormInput`, `MonthFormInput`): `native` — системне
+     * (за замовчуванням; формат і підказка — мовою браузера), `kit` — поле кита з календарем:
+     * формат і підказка мовою `labels.dateLocale`, час без секунд.
+     */
+    dateInput?: 'native' | 'kit'
     /** Сбой, который ядро уже показало на месте (список фильтра): только в трекинг. */
     reportError?: (error: unknown) => void
     /**

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import SmartField from "./SmartField.vue";
+import DateInput from "./low-level/DateInput.vue";
 import { SharedConfig } from '../../../config'
 
 defineProps<{
@@ -11,22 +12,39 @@ defineProps<{
   // Красная звёздочка у подписи. Необязательные поля не помечаем ничем —
   // и уж точно не пишем «необязательно» в label (см. resources/js/CLAUDE.md).
   isRequired?: boolean,
+  /** Підказка біля підпису (див. SmartField). */
+  hint?: string,
   // Перша й остання дозволені дати (YYYY-MM-DD): поза ними календар не дає вибрати.
   min?: string,
   max?: string,
 }>();
 
 const labels = SharedConfig.get().labels
+// Вигляд — вибір проєкту (`dateInput` у конфігу): системне поле або поле кита з календарем.
+const isKit = SharedConfig.get().dateInput === 'kit'
 </script>
 
 <template>
   <SmartField
       :name="name"
       :label="label"
+      :hint="hint"
       :is-required="isRequired"
-      v-slot="{ field, handleChange }"
+      v-slot="{ field, handleChange, handleBlur }"
   >
-    <span class="date-input">
+    <DateInput
+        v-if="isKit"
+        :id="field.id"
+        :model-value="field.value"
+        :min="min"
+        :max="max"
+        :clearable="clearable"
+        :invalid="Boolean(field['aria-invalid'])"
+        :described-by="field['aria-describedby']"
+        @update:model-value="handleChange"
+        @blur="handleBlur()"
+    />
+    <span v-else class="date-input">
       <input class="date-input__field" type="date" :min="min" :max="max" v-bind="field"/>
       <button
           v-if="clearable && field.value"

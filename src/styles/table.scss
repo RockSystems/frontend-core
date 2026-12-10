@@ -63,11 +63,20 @@
   &__td {
     padding: var(--ui-table-cell-py, #{$table-cell-padding-y}) var(--ui-table-cell-px, #{$table-cell-padding-x});
     border-bottom: var(--ui-table-row-border, 1px solid #{$color-border});
-    vertical-align: middle;
+    // `top` (ручка `--ui-table-cell-valign`) — однорядкова комірка на рівні першого рядка
+    // сусідньої дворядкової, а не посередині між її рядками.
+    vertical-align: var(--ui-table-cell-valign, middle);
     font-size: var(--ui-table-font-size, 13px);
 
-    &--toggle { width: 32px; padding: 0 4px; }
+    &--toggle { width: 32px; padding: 0 4px; vertical-align: var(--ui-table-toggle-valign, middle); }
     &--details { padding: 0; }
+
+    // Кнопки рядка: при вирівнюванні вгору — центр кнопки на першому рядку тексту
+    // (`--ui-table-actions-pt` — менший верхній відступ під вищу за рядок кнопку).
+    &[data-kind='actions'] {
+      padding-top: var(--ui-table-actions-pt, var(--ui-table-cell-py, #{$table-cell-padding-y}));
+      vertical-align: var(--ui-table-actions-valign, middle);
+    }
   }
 
   &__cell {

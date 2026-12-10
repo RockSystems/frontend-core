@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rippleGeometry, spawnRipple } from '../../src/helpers/ripple.helper'
+import { installRipple, rippleGeometry, spawnRipple } from '../../src/helpers/ripple.helper'
 
 // Мінімальний DOM без jsdom: лише те, що чіпає spawnRipple.
 type FakeAnimation = { onfinish: (() => void) | null; oncancel: (() => void) | null }
@@ -70,5 +70,29 @@ describe('ripple', () => {
 
     second.animations.at(-1)?.oncancel?.()
     expect(host.children).toHaveLength(0)
+  })
+
+  it('skips elements inside the excluded area', () => {
+    const doc = new FakeDocument()
+    let onPointerDown: ((event: unknown) => void) | undefined
+    const listenerDoc = Object.assign(doc, {
+      addEventListener: (_: string, handler: (event: unknown) => void) => { onPointerDown = handler },
+      removeEventListener: () => {},
+    })
+    // Дві кнопки: звичайна й у підвалі модалки (закриває її — хвиля обірвалася б).
+    const press = (inFooter: boolean): FakeElement => {
+      const host = Object.assign(new FakeElement(doc), {
+        matches: () => false,
+        closest: (selector: string) => (inFooter && selector === '.modal__footer' ? {} : null),
+      })
+      const target = { closest: () => host }
+      onPointerDown?.({ button: 0, target, clientX: 120, clientY: 60 })
+      return host
+    }
+
+    installRipple({ selector: '.ui-btn', exclude: '.modal__footer' }, listenerDoc as unknown as Document)
+
+    expect(press(false).children).toHaveLength(1)
+    expect(press(true).children).toHaveLength(0)
   })
 })

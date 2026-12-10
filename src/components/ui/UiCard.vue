@@ -47,6 +47,11 @@ withDefaults(defineProps<{
 .ui-card {
   display: flex;
   flex-direction: column;
+  // У сітці чи флексі сторінки картка стискається до ширини колонки, а не тримає ширину
+  // вмісту: інакше таблиця із замороженими ширинами (useTableWidths) розпирала картку, та
+  // не вужчала разом з вікном — і замір наново не спрацьовував. Прокрутка вбік зʼявлялась
+  // при вільному місці в таблиці.
+  min-width: 0;
   gap: var(--ui-card-gap, 12px);
   padding: var(--ui-card-padding, 16px);
   background: var(--ui-card-bg, #{$color-surface});

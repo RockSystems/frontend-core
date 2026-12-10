@@ -5,12 +5,17 @@
 // Ставиться один раз у корені застосунку, а не в лейауті: лейаут створюється заново з кожною
 // сторінкою, і тост перед переходом зникав би.
 
+import { ref } from 'vue'
 import { Toaster } from 'vue-sonner'
 import { useToasterHold } from '../../composables/useToasterHold'
+import { useToasterInstantMove } from '../../composables/useToasterInstantMove'
 
 withDefaults(defineProps<{ duration?: number }>(), { duration: 16000 })
 
+const GAP = 10
+const root = ref<HTMLElement | null>(null)
 const { isHeld, hold, release } = useToasterHold()
+useToasterInstantMove(root, GAP)
 
 /** pointerout спливає з кожного вкладеного елемента: відпускаємо, лише коли курсор вийшов зі стопки. */
 function onPointerOut(event: PointerEvent): void {
@@ -21,12 +26,12 @@ function onPointerOut(event: PointerEvent): void {
 </script>
 
 <template>
-  <div class="ui-toaster" @pointerover="hold" @pointerdown="hold" @pointerout="onPointerOut">
+  <div ref="root" class="ui-toaster" @pointerover="hold" @pointerdown="hold" @pointerout="onPointerOut">
     <Toaster
       position="top-right"
       close-button-position="top-right"
       :duration="duration"
-      :gap="10"
+      :gap="GAP"
       close-button
       :rich-colors="false"
       :expand="isHeld"
