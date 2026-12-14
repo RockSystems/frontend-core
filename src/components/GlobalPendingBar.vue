@@ -4,6 +4,10 @@
 //
 // Показ із затримкою: більшість запитів вертаються за 100–200 мс, і без неї
 // смуга блимала б на кожному кліку фільтра. Ховається одразу, без затримки.
+//
+// Фонові перезапити (дані вже на екрані: лічильник раз на хвилину, повернення у вікно,
+// освіження після рішення) смугу не вмикають: людина нічого не чекає, а смуга, що
+// сама блимає кожні пів хвилини, виглядає як збій. Рахуються лише запити без даних.
 
 import { SharedConfig } from '../config'
 import { useIsFetching, useIsMutating } from '@tanstack/vue-query'
@@ -11,7 +15,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const SHOW_DELAY_MS = 300
 
-const fetchingCount = useIsFetching()
+const fetchingCount = useIsFetching({ predicate: (query) => query.state.data === undefined })
 const mutatingCount = useIsMutating()
 
 const isPending = computed(() => fetchingCount.value + mutatingCount.value > 0)

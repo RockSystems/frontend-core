@@ -2,18 +2,48 @@
 // Ряд KPI-плашок над таблицею. Що показувати — вирішує фіча (своя computed
 // cards), кіт відповідає лише за вигляд і скелетон.
 
+import { useResizeObserver } from '@vueuse/core'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { UiKpiCardItem } from './uiKpi.types'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   cards: UiKpiCardItem[]
   /** lg — коли карток 3–4 і є місце на великі цифри; md — коли їх багато. */
   size?: 'md' | 'lg'
 }>(), { size: 'md' })
+
+// Рівні ряди (ручка `--ui-kpi-balance: 1`): стільки колонок, щоб ряди вийшли порівну, —
+// 8 карток стають 4 + 4, а не 6 + 2 з дірою. Найменша ширина картки та сама, що в CSS нижче.
+// Без ручки — auto-fit, як було.
+const MIN_WIDTH = { md: 200, lg: 220 } as const
+const root = useTemplateRef<HTMLElement>('root')
+const columns = ref<number | null>(null)
+
+function balance(): void {
+  const el = root.value
+  if (!el) return
+  const style = getComputedStyle(el)
+  if (style.getPropertyValue('--ui-kpi-balance').trim() !== '1' || !props.cards.length) {
+    columns.value = null
+    return
+  }
+  const gap = Number.parseFloat(style.columnGap) || 0
+  const fit = Math.max(1, Math.floor((el.clientWidth + gap) / (MIN_WIDTH[props.size] + gap)))
+  const rows = Math.ceil(props.cards.length / fit)
+  columns.value = Math.ceil(props.cards.length / rows)
+}
+
+useResizeObserver(root, balance)
+watch(() => [props.cards.length, props.size], balance)
+
+const gridStyle = computed(() =>
+  columns.value ? { gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))` } : undefined,
+)
 </script>
 
 <template>
-  <section class="ui-kpi" :class="`ui-kpi--${size}`">
-    <article v-for="card in cards" :key="card.key" class="ui-kpi__card">
+  <section ref="root" class="ui-kpi" :class="`ui-kpi--${size}`" :style="gridStyle">
+    <article v-for="card in cards" :key="card.key" class="ui-kpi__card" :data-pastel="card.pastel">
       <div class="ui-kpi__icon" :class="card.tone && `ui-kpi__icon--${card.tone}`">
         <component :is="card.icon" :size="18" />
       </div>
@@ -40,45 +70,50 @@ withDefaults(defineProps<{
 <style scoped lang="scss">
 .ui-kpi {
   display: grid;
+  gap: var(--ui-kpi-grid-gap, 8px);
   // auto-fit + minmax = рівно стільки колонок, скільки влазить. Медіазапити
   // під кожну кількість карток не потрібні. 200px — щоб «100 000 000,00 ₴»
   // вміщалась повним шрифтом.
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px;
 
   &__card {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    background: $color-surface;
-    border: 1px solid $color-border;
-    border-radius: 10px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    align-items: var(--ui-kpi-align, center);
+    gap: var(--ui-kpi-gap, 10px);
+    padding: var(--ui-kpi-padding, 10px 12px);
+    background: var(--ui-card-bg, #{$color-surface});
+    border: var(--ui-card-border, 1px solid #{$color-border});
+    border-radius: var(--ui-kpi-radius, 10px);
+    box-shadow: var(--ui-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.03));
   }
 
   &__icon {
-    width: 32px;
-    height: 32px;
+    width: var(--ui-kpi-icon-size, 32px);
+    height: var(--ui-kpi-icon-size, 32px);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    background: $color-accent-dim;
-    color: $color-accent-ink;
+    border-radius: var(--ui-kpi-icon-radius, 8px);
+    background: var(--ui-kpi-icon-bg, #{$color-accent-dim});
+    box-shadow: var(--ui-kpi-icon-shadow, none);
+    color: var(--ui-kpi-icon-color, #{$color-accent-ink});
     flex-shrink: 0;
 
-    &--positive { background: rgba($color-green, 0.12); color: $color-green-ink; }
-    &--negative { background: rgba($color-danger, 0.12); color: $color-danger; }
+    &--positive { background: color-mix(in srgb, $color-green 12%, transparent); color: $color-green-ink; }
+    &--negative { background: color-mix(in srgb, $color-danger 12%, transparent); color: $color-danger; }
     &--muted    { background: $color-page-bg; color: $color-muted; }
   }
 
   &__body {
-    // Довгий підпис переноситься, а числа сусідніх карток лишаються в одну лінію.
-    align-self: flex-start;
+    // Довгий підпис переноситься, а числа сусідніх карток лишаються в одну лінію. Підпис над
+    // числом (`column-reverse`) — тіло на всю висоту картки й притиснуте донизу
+    // (`--ui-kpi-body-align: stretch`, `--ui-kpi-body-justify: flex-start`): підпис у два рядки
+    // інакше опускав число нижче, ніж у сусідів.
+    align-self: var(--ui-kpi-body-align, flex-start);
+    justify-content: var(--ui-kpi-body-justify, normal);
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex-direction: var(--ui-kpi-body-direction, column);
+    gap: var(--ui-kpi-body-gap, 2px);
     flex: 1;
     min-width: 0;
     // Шрифт числа рахується від ширини картки (cqi), а не від самого числа.
@@ -88,8 +123,8 @@ withDefaults(defineProps<{
   &__value {
     // Велика сума у вузькій картці не обрізається, а дрібнішає: при 11.5cqi
     // «999 999 999,99 ₴» якраз займає всю ширину. Ширша картка — звичайні 16px.
-    font-size: min(16px, 11.5cqi);
-    font-weight: 700;
+    font-size: var(--ui-kpi-value-size, min(16px, 11.5cqi));
+    font-weight: var(--ui-kpi-value-weight, 700);
     color: $color-text;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
@@ -119,7 +154,7 @@ withDefaults(defineProps<{
     flex-wrap: wrap;
     align-items: center;
     gap: 0 4px;
-    font-size: 11px;
+    font-size: var(--ui-kpi-label-size, 11px);
     color: $color-muted;
   }
 
@@ -134,13 +169,13 @@ withDefaults(defineProps<{
 
   &--lg {
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 12px;
+    gap: var(--ui-kpi-grid-gap, 12px);
 
-    .ui-kpi__card { gap: 12px; padding: 14px 16px; border-radius: 12px; }
-    .ui-kpi__icon { width: 36px; height: 36px; border-radius: 10px; }
-    .ui-kpi__body { gap: 4px; }
-    .ui-kpi__value { font-size: min(22px, 11.5cqi); line-height: 1.1; }
-    .ui-kpi__label { font-size: 12px; }
+    .ui-kpi__card { gap: var(--ui-kpi-gap, 12px); padding: var(--ui-kpi-padding, 14px 16px); border-radius: var(--ui-kpi-radius, 12px); }
+    .ui-kpi__icon { width: var(--ui-kpi-icon-size, 36px); height: var(--ui-kpi-icon-size, 36px); border-radius: var(--ui-kpi-icon-radius, 10px); }
+    .ui-kpi__body { gap: var(--ui-kpi-body-gap, 4px); }
+    .ui-kpi__value { font-size: var(--ui-kpi-value-size, min(22px, 11.5cqi)); line-height: 1.1; }
+    .ui-kpi__label { font-size: var(--ui-kpi-label-size, 12px); }
     .ui-kpi__skeleton { width: 72px; height: 22px; border-radius: 6px; }
   }
 }

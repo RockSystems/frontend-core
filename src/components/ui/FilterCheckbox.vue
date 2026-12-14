@@ -32,17 +32,24 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
   align-items: center;
   gap: 6px;
 
+  // Ручки — ті самі, що в плашки FilterSelect поруч (`--ui-chip-*`), позначка — як у його списку
+  // (`--ui-check-*`): у ряду фільтрів усе однієї висоти й вигляду. Без ручок — як було.
+  height: var(--ui-chip-height, auto);
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--ui-chip-radius, 999px);
   font-size: 12px;
-  border: 1px solid $color-border;
-  background: $color-surface;
+  border: 1px solid var(--ui-chip-border-color, #{$color-border});
+  background: var(--ui-chip-bg, #{$color-surface});
+  box-shadow: var(--ui-chip-shadow, none);
   color: $color-text;
   cursor: pointer;
   user-select: none;
   transition: all 0.15s ease;
 
-  &:hover:not(&--active) { border-color: $color-border-strong; }
+  &:hover:not(&--active) {
+    border-color: var(--ui-chip-hover-border-color, #{$color-border-strong});
+    box-shadow: var(--ui-chip-hover-shadow, var(--ui-chip-shadow, none));
+  }
 
   // Не display:none — інпут випав би з таб-порядку й перестав ловити пробіл.
   &__input {
@@ -57,25 +64,31 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
   &__box {
     position: relative;
     flex-shrink: 0;
-    width: 13px;
-    height: 13px;
-    border: 1px solid currentColor;
-    border-radius: 3px;
-    opacity: 0.6;
-    transition: opacity 0.15s ease;
+    width: var(--ui-check-size, 13px);
+    height: var(--ui-check-size, 13px);
+    border: 1px solid var(--ui-check-border-color, currentColor);
+    border-radius: var(--ui-check-radius, 3px);
+    background: var(--ui-check-bg, transparent);
+    box-shadow: var(--ui-check-shadow, none);
+    opacity: var(--ui-check-opacity, 0.6);
+    transition: opacity 0.15s ease, background 0.15s ease;
   }
 
   &--active &__box {
     opacity: 1;
+    border-color: var(--ui-check-on-border-color, currentColor);
+    background: var(--ui-check-on-bg, transparent);
+    box-shadow: var(--ui-check-on-shadow, none);
 
+    // Галочка по центру коробки будь-якого розміру (у 13px — там само, де й була).
     &::after {
       content: '';
       position: absolute;
-      left: 3px;
-      top: 0;
+      left: calc(50% - 2.5px);
+      top: calc(50% - 5.5px);
       width: 4px;
       height: 8px;
-      border: solid currentColor;
+      border: solid var(--ui-check-on-color, currentColor);
       border-width: 0 2px 2px 0;
       transform: rotate(45deg);
     }
@@ -83,9 +96,15 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
   // Білий дрібний текст — на ink, не на $color-accent: яскравий акцент дає < 4,5:1.
   &--active {
-    background: $color-accent-ink;
-    color: $color-surface;
-    border-color: $color-accent-ink;
+    background: var(--ui-chip-active-bg, #{$color-accent-ink});
+    color: var(--ui-chip-active-color, #{$color-surface});
+    border-color: var(--ui-chip-active-border-color, #{$color-accent-ink});
+    box-shadow: var(--ui-chip-active-shadow, none);
+
+    &:hover {
+      border-color: var(--ui-chip-active-hover-border-color, var(--ui-chip-active-border-color, #{$color-accent-ink}));
+      box-shadow: var(--ui-chip-active-hover-shadow, var(--ui-chip-active-shadow, none));
+    }
   }
 
   // Фокус видно по чипу — сам інпут прозорий. Лише з клавіатури: після кліку рамка заважає.

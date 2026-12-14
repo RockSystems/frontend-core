@@ -124,7 +124,9 @@ describe('core boundaries', () => {
     const allowed = /^rgba\((0, 0, 0|15, 20, 30), [\d.]+\)$/
     const whiteAllowed = ['src/components/ui/UiIconButton.vue', 'src/components/modals/ImageViewerModal.vue']
 
-    const offenders = styles.flatMap(({ name, css }) =>
+    // Пресет (`styles/presets/*`) — це і є підключувана палітра вигляду: його кольори — свідомий
+    // вибір, проєкт вмикає його сам. Решта ядра фарбує лише токенами.
+    const offenders = styles.filter(({ name }) => !name.startsWith('src/styles/presets/')).flatMap(({ name, css }) =>
       [...withoutComments(css).matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)$]*\)/g)]
         .map(match => match[0])
         .filter(literal => !allowed.test(literal) && !(whiteAllowed.includes(name) && literal === '#fff'))
@@ -150,5 +152,37 @@ describe('core boundaries', () => {
     })
 
     expect(failures, 'Стиль бере те, чого немає в контракті: tests/fixtures/_tokens.scss').toEqual([])
+  })
+
+  it('compiles when the project gives colors as CSS variables, so a theme can switch at runtime', () => {
+    // Той самий контракт, але кольори — `var(--…)`, як у проєкту з темною темою. Sass-функції
+    // кольору (`rgba($color-…)`, `color.adjust`) на такому значенні падають: лише `color-mix()`.
+    const contract = readFileSync(join(ROOT, 'tests/fixtures/_tokens.scss'), 'utf8')
+      .replaceAll('\r\n', '\n')
+      .replace(/^(\$color-([a-z-]+)):\s*#[0-9a-f]+;/gim, '$1: var(--$2);')
+    const failures = styles.flatMap(({ name, css }) => {
+      try {
+        const out = sass.compileString(`${contract}\n${css}`, { logger: sass.Logger.silent }).css
+
+        // Sass пропускає `rgba(var(--…), a)` як звичайний CSS, але браузер таке правило відкидає.
+        return /\b(rgba?|hsla?)\(\s*var\(/.test(out) ? [`${name}: rgba() над змінною — браузер відкине правило`] : []
+      }
+      catch (error) {
+        return [`${name}: ${(error as Error).message.split('\n')[0]}`]
+      }
+    })
+
+    expect(failures, 'Колір рахується функцією Sass: замініть на color-mix()').toEqual([])
+  })
+
+  it('every component style hook (--ui-*) falls back to the current look', () => {
+    // Проєкт, що не задає `--ui-*` (Rockwheel), має виглядати як раніше: кожна ручка — із
+    // запасним значенням, `var(--ui-card-radius, 12px)`, а не голе `var(--ui-card-radius)`.
+    // Пресет сам задає свої змінні (`--ui-pastel-*`), йому запасне значення не потрібне.
+    const bare = styles.filter(({ name }) => !name.startsWith('src/styles/presets/')).flatMap(({ name, css }) =>
+      [...withoutComments(css).matchAll(/var\(\s*(--ui-[a-z-]+)\s*\)/g)].map(match => `${name}: ${match[1]}`),
+    )
+
+    expect(bare, 'Ручка без запасного значення змінить вигляд проєктів, що її не задають').toEqual([])
   })
 })

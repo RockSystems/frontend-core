@@ -4,6 +4,7 @@
 // яку назад не обрати. Тексти — з конфігу проєкту (`labels.select`) або `placeholder`.
 import { computed } from 'vue'
 import SmartField from "./SmartField.vue";
+import UiSelect from "../UiSelect.vue";
 import {SelectItem} from "../../../types/ui/select";
 import { SharedConfig } from '../../../config'
 
@@ -22,6 +23,10 @@ const emptyText = computed(() => {
 })
 
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === ''
+
+// Вигляд списку — вибір проєкту (`selectInput` у конфігу): нативний `<select>` або список кита.
+const isKit = SharedConfig.get().selectInput === 'kit'
+const kitItems = computed(() => props.items.map(item => ({ value: String(item.value), title: item.title })))
 </script>
 
 <template>
@@ -29,9 +34,23 @@ const isEmpty = (value: unknown): boolean => value === undefined || value === nu
       :name="name"
       :label="label"
       :is-required="isRequired"
-      v-slot="{ field, handleChange }"
+      v-slot="{ field, handleChange, handleBlur }"
   >
+    <UiSelect
+        v-if="isKit"
+        :id="field.id"
+        :name="name"
+        :model-value="isEmpty(field.value) ? null : String(field.value)"
+        :items="kitItems"
+        :placeholder="emptyText"
+        :empty-text="isRequired ? undefined : emptyText"
+        :invalid="Boolean(field['aria-invalid'])"
+        :described-by="field['aria-describedby']"
+        @update:model-value="(value) => handleChange(value ?? undefined)"
+        @blur="handleBlur()"
+    />
     <select
+        v-else
         v-bind="field"
         :class="{ 'select-input--empty': isEmpty(field.value) }"
         @change="(e) => {

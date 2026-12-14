@@ -29,7 +29,10 @@ withDefaults(
   display: grid;
   // Ширина колонки підписів: вузька панель задає свою через `--ui-details-label`.
   grid-template-columns: var(--ui-details-label, 12rem) minmax(0, 1fr);
-  align-items: baseline;
+  // Підпис — на рівні першого рядка значення. Не baseline: значення з двох рядків
+  // (`vertical-align: middle`, як у зчепки «авто + причіп» з моделлю під ним) тягнуло
+  // базову лінію на середину, і підпис ставав посередині, а не навпроти першого рядка.
+  align-items: start;
   gap: 1rem;
   min-width: 0;
   padding: 0.7rem 0;

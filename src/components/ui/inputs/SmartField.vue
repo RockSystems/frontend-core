@@ -75,7 +75,6 @@ const errorsId = `${inputId}-errors`;
 </template>
 
 <style lang="scss">
-@use "sass:color" as color;
 
 // Глобальные стили полей формы. SmartField — единственная обёртка инпутов,
 // поэтому стили инпутов живут здесь (а не в каждой модалке/фильтре).
@@ -143,10 +142,15 @@ const errorsId = `${inputId}-errors`;
   select,
   textarea {
     width: 100%;
-    padding: 8px 10px;
-    border: 1px solid $color-border;
-    border-radius: $radius;
-    background: $color-surface;
+    // Однорядкове поле — рівно `--ui-control-height`, як список і кнопка поруч: інакше висоту
+    // давали відступи й шрифт (39px у тексту, 41px у дати), і ряд полів у формі «стрибав».
+    // Без ручки — висота за вмістом, як було.
+    height: var(--ui-control-height, auto);
+    padding: var(--ui-control-py, 8px) var(--ui-control-px, 10px);
+    border: 1px solid var(--ui-control-border-color, #{$color-border});
+    border-radius: var(--ui-control-radius, #{$radius});
+    background: var(--ui-control-bg, #{$color-surface});
+    box-shadow: var(--ui-control-shadow, none);
     color: $color-text;
     font-size: 14px;
     font-weight: 400;
@@ -154,11 +158,11 @@ const errorsId = `${inputId}-errors`;
 
     transition: border-color 120ms ease, box-shadow 120ms ease;
 
-    &:hover:not(:disabled) { border-color: color.adjust($color-border, $lightness: -6%); }
+    &:hover:not(:disabled) { border-color: color-mix(in srgb, $color-border, $color-text 7%); }
 
     &:focus {
       border-color: $color-accent;
-      box-shadow: 0 0 0 3px $color-accent-dim;
+      box-shadow: var(--ui-control-focus-shadow, 0 0 0 3px #{$color-accent-dim});
     }
 
     &:disabled {
@@ -168,7 +172,10 @@ const errorsId = `${inputId}-errors`;
     }
   }
 
+  // Багаторядкове — своєї висоти й зі своїми відступами: ручки висоти стосуються одного рядка.
   textarea {
+    height: auto;
+    padding-block: 8px;
     resize: vertical;
     min-height: 60px;
   }
@@ -183,7 +190,7 @@ const errorsId = `${inputId}-errors`;
 
       &:focus {
         border-color: $color-danger;
-        box-shadow: 0 0 0 3px rgba($color-danger, 0.15);
+        box-shadow: 0 0 0 3px color-mix(in srgb, $color-danger 15%, transparent);
       }
     }
   }

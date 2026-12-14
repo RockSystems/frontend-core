@@ -24,6 +24,8 @@ interface Props {
   form?: boolean
   // footerSplit → danger-зона слева, основные кнопки справа (через ModalFooterRight).
   footerSplit?: boolean
+  // Ширина: md — звичайна (480px), sm — вузька (400px, ручка `--ui-modal-sm-width`) для одного-двох полів.
+  size?: 'sm' | 'md'
 }
 
 defineProps<Props>()
@@ -44,6 +46,7 @@ onMounted(() => requestAnimationFrame(() => root.value?.querySelector<HTMLElemen
     :is="form ? 'form' : 'div'"
     ref="root"
     class="modal"
+    :class="{ 'modal--sm': size === 'sm' }"
     :novalidate="form || undefined"
     @submit.prevent="emit('submit')"
   >

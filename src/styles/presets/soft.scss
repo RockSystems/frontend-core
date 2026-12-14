@@ -1,0 +1,363 @@
+// Пресет «Мʼякий» (soft): спокійний мʼякий інтерфейс з легким неоморфом — білі картки з мʼякою
+// тінню замість рамок, підписи без капсу, пастельні підкладки, вдавлені перемикачі й поля,
+// компактна щільність, зебра в таблицях. Правила — docs/design-system.md.
+//
+// Підключення — один рядок у точці входу проєкту, після `styles/table.scss`:
+//   import '@/_shared/styles/presets/soft.scss'
+// Пресет лише задає ручки вигляду `--ui-*` (README, «Ручки вигляду») і пастелі `--ui-pastel-*`.
+// Кольори тексту, тла й акценту — з токенів проєкту ($color-*). Темна тема — атрибутом
+// `data-theme="dark"` на <html>. Без підключення — колишній вигляд.
+
+:root {
+  // ---------- Пастелі: підкладка й темний текст того ж відтінку (текст до підкладки ≥ 4,5:1) ----------
+  --ui-pastel-lavender: #eeebff;
+  --ui-pastel-lavender-ink: #5246c7;
+  --ui-pastel-mint: #e2f5ec;
+  --ui-pastel-mint-ink: #1d7350;
+  --ui-pastel-peach: #feeadf;
+  --ui-pastel-peach-ink: #9a4a1c;
+  --ui-pastel-sky: #e1effc;
+  --ui-pastel-sky-ink: #245f98;
+  --ui-pastel-rose: #fce7ef;
+  --ui-pastel-rose-ink: #a1365d;
+  --ui-pastel-cream: #faf1d9;
+  --ui-pastel-cream-ink: #7a5a12;
+
+  // ---------- Підписи: без капсу й розрядки ----------
+  --ui-caption-transform: none;
+  --ui-caption-spacing: 0;
+  --ui-caption-size: 13px;
+  --ui-caption-weight: 500;
+
+  // ---------- Картки: білі, без рамки, мʼяка тінь, радіус 16 ----------
+  --ui-card-bg: #{$color-surface};
+  --ui-card-border: none;
+  --ui-card-radius: 16px;
+  --ui-card-shadow: 0 1px 2px rgba(30, 27, 75, 0.032), 0 4px 14px rgba(30, 27, 75, 0.04);
+  --ui-card-raised-shadow: 0 2px 4px rgba(30, 27, 75, 0.04), 0 10px 28px rgba(30, 27, 75, 0.072);
+  --ui-card-inset-bg: #f1f1f7;
+  --ui-card-inset-shadow: inset 2px 2px 6px rgba(30, 27, 75, 0.056), inset -2px -2px 6px rgba(255, 255, 255, 0.72);
+  --ui-card-padding: 14px;
+  --ui-card-gap: 12px;
+  // Шапка секції: іконка в лавандовій підкладці, назва 15px темна, дії на тій самій лінії.
+  --ui-card-title-size: 14px;
+  --ui-card-title-weight: 600;
+  --ui-card-title-color: #{$color-text};
+  --ui-card-title-height: 32px;
+  --ui-card-title-wrap: nowrap;
+  --ui-card-icon-size: 20px;
+  --ui-card-icon-radius: 10px;
+  // Значок заголовка картки — кольоровий, але без плашки: плашка лишається за плитками з
+  // числами (KPI). Лавандова плашка заголовка над лавандовою плиткою («Фінанси» → «Дохід»)
+  // зливалась, а сірий значок — з текстом.
+  --ui-card-icon-bg: transparent;
+  --ui-card-icon-color: var(--ui-pastel-lavender-ink);
+  --ui-setting-value-size: 24px;
+
+  // ---------- Показники: підпис над числом, пастельна підкладка іконки ----------
+  --ui-kpi-grid-gap: 12px;
+  --ui-kpi-radius: 16px;
+  --ui-kpi-padding: 12px 14px;
+  --ui-kpi-gap: 14px;
+  --ui-kpi-icon-size: 34px;
+  --ui-kpi-icon-radius: 12px;
+  --ui-kpi-body-direction: column-reverse;
+  --ui-kpi-body-gap: 6px;
+  --ui-kpi-label-size: 13px;
+  --ui-kpi-value-size: min(20px, 12cqi);
+  --ui-kpi-value-weight: 600;
+  // Числа сусідніх карток — на одній лінії, хоч підпис і в два рядки; ряди порівну (4 + 4, а не 6 + 2).
+  --ui-kpi-body-align: stretch;
+  --ui-kpi-body-justify: flex-start;
+  --ui-kpi-balance: 1;
+
+  // ---------- Кнопки: 34px, радіус 12, вторинні — білі піднесені ----------
+  --ui-button-height: 32px;
+  --ui-button-height-sm: 28px;
+  --ui-button-px: 16px;
+  --ui-button-radius: 12px;
+  --ui-button-border-color: #ececf3;
+  --ui-button-shadow: 0 1px 2px rgba(30, 27, 75, 0.048), 0 2px 6px rgba(30, 27, 75, 0.04);
+
+  // ---------- Бейджі: пігулки звичайним регістром з крапкою ----------
+  --ui-badge-size: 12px;
+  --ui-badge-weight: 500;
+  --ui-badge-spacing: 0;
+  --ui-badge-padding: 3px 9px;
+
+  // ---------- Поля: мʼяка заливка з легким вдавленням, без рамки; фокус — кільце акценту ----------
+  --ui-control-height: 32px;
+  // Висоту однорядкового поля дає `--ui-control-height`, не відступи: текст, дата й список рівні.
+  --ui-control-py: 0;
+  --ui-control-px: 12px;
+  --ui-control-radius: 12px;
+  // Поле-«лунка» — окремими змінними: на сірій підкладці (`.ui-tray`) поля білі, а біла
+  // поверхня всередині неї (`.ui-surface`) повертає лунку.
+  --ui-control-well-bg: #f3f3f8;
+  --ui-control-well-shadow: inset 1px 1px 3px rgba(30, 27, 75, 0.056);
+  --ui-control-tray-shadow: 0 0 0 1px #e4e4ee;
+  --ui-control-bg: var(--ui-control-well-bg);
+  --ui-control-border-color: transparent;
+  --ui-control-shadow: var(--ui-control-well-shadow);
+
+  // ---------- Фільтри: білі таблетки просто на тлі сторінки; заповнений — вдавлений ----------
+  --ui-filters-padding: 0;
+  --ui-filters-bg: transparent;
+  --ui-filters-border: none;
+  --ui-filters-shadow: none;
+  --ui-chip-bg: #{$color-surface};
+  --ui-chip-height: 32px;
+  --ui-chip-radius: 999px;
+  --ui-chip-border-color: transparent;
+  --ui-chip-shadow: 0 1px 2px rgba(30, 27, 75, 0.048), 0 2px 8px rgba(30, 27, 75, 0.04);
+  --ui-chip-active-bg: var(--ui-pastel-lavender);
+  --ui-chip-active-color: #{$color-accent-ink};
+  --ui-chip-active-border-color: transparent;
+  // Позначка (FilterCheckbox, пункти FilterSelect): коробка як у списку, обрана — заливка акцентом.
+  --ui-check-size: 15px;
+  --ui-check-radius: 4px;
+  --ui-check-opacity: 1;
+  --ui-check-bg: #{$color-surface};
+  --ui-check-border-color: #{$color-border-strong};
+  --ui-check-on-bg: #{$color-accent};
+  --ui-check-on-border-color: #{$color-accent};
+  --ui-check-on-color: #{$color-surface};
+  --ui-chip-active-shadow: inset 2px 2px 4px rgba(30, 27, 75, 0.08), inset -2px -2px 4px rgba(255, 255, 255, 0.68);
+
+  // ---------- Перемикачі: вдавлена доріжка, обраний — білий піднятий ----------
+  --ui-segment-bg: #ececf3;
+  --ui-segment-border: none;
+  --ui-segment-radius: 12px;
+  --ui-segment-item-radius: 9px;
+  --ui-segment-item-padding: 6px 14px;
+  --ui-segment-shadow: inset 2px 2px 5px rgba(30, 27, 75, 0.064), inset -2px -2px 5px rgba(255, 255, 255, 0.72);
+  --ui-segment-active-bg: #{$color-surface};
+  --ui-segment-active-shadow: 0 2px 6px rgba(30, 27, 75, 0.08), 0 1px 1px rgba(30, 27, 75, 0.032);
+  --ui-segment-active-border-color: transparent;
+
+  // Вкладки розділу (UiPageTabs) — та сама доріжка й розмір, що в перемикача, а не дрібний сірий текст.
+  --ui-tabs-bg: var(--ui-segment-bg);
+  --ui-tabs-shadow: var(--ui-segment-shadow);
+  --ui-tabs-radius: var(--ui-segment-radius);
+  --ui-tabs-padding: 3px;
+  --ui-tabs-item-radius: var(--ui-segment-item-radius);
+  --ui-tabs-item-padding: 5px 14px;
+  --ui-tabs-item-size: 13px;
+
+  // Вибір варіанта (RadioSegmentFormInput) — така сама доріжка.
+  --ui-choice-track-bg: #ececf3;
+  --ui-choice-track-padding: 3px;
+  --ui-choice-track-shadow: inset 2px 2px 5px rgba(30, 27, 75, 0.064), inset -2px -2px 5px rgba(255, 255, 255, 0.72);
+  --ui-choice-radius: 12px;
+  --ui-choice-item-radius: 9px;
+  --ui-choice-gap: 2px;
+  --ui-choice-overlap: 0;
+  --ui-choice-border: 1px solid transparent;
+  --ui-choice-bg: transparent;
+  --ui-choice-hover-bg: rgba(255, 255, 255, 0.6);
+  --ui-choice-active-bg: #{$color-surface};
+  --ui-choice-active-border-color: transparent;
+  --ui-choice-active-color: #{$color-text};
+  --ui-choice-active-shadow: 0 1px 3px rgba(30, 27, 75, 0.08);
+
+  // ---------- Таблиця: без ліній, зебра, компактні рядки, шапка без заливки ----------
+  --ui-table-font-size: 13px;
+  --ui-table-head-size: 12px;
+  --ui-table-head-weight: 500;
+  --ui-table-head-py: 9px;
+  --ui-table-cell-py: 8px;
+  --ui-table-cell-px: 14px;
+  --ui-table-head-bg: #{$color-surface};
+  --ui-table-head-border: 1px solid transparent;
+  --ui-table-row-border: 1px solid transparent;
+  --ui-table-stripe-bg: color-mix(in srgb, #{$color-text} 3%, transparent);
+  --ui-table-hover-bg: #f8f7ff;
+  --ui-table-totals-bg: #f4f2ff;
+  --ui-table-totals-border: 1px solid #ededf3;
+  --ui-table-key-weight: 500;
+  --ui-table-sub-weight: 400;
+
+  // ---------- Вибір дат (DateRangeField): круглі дні, суцільна лавандова смуга, кінці — індиго кружечки ----------
+  // День на всю клітинку, смуга — його фоном (на кінцях — половина клітинки), кружечок — поверх.
+  // Сьогодні — крапка під числом; дні сусідніх місяців сховані (у двох місяцях поруч вони дублюються).
+  --ui-date-day-width: 100%;
+  --ui-date-cell-min: 32px;
+  --ui-date-day-height: 30px;
+  --ui-date-day-radius: 0;
+  --ui-date-day-size: 13px;
+  --ui-date-circle: '';
+  --ui-date-circle-size: 28px;
+  --ui-date-row-gap: 2px;
+  --ui-date-band-radius: 15px;
+  --ui-date-hover-bg: transparent;
+  --ui-date-hover-circle: color-mix(in srgb, #{$color-accent} 14%, transparent);
+  --ui-date-range-bg: var(--ui-pastel-lavender);
+  --ui-date-start-bg: linear-gradient(90deg, transparent 50%, var(--ui-pastel-lavender) 50%);
+  --ui-date-end-bg: linear-gradient(90deg, var(--ui-pastel-lavender) 50%, transparent 50%);
+  --ui-date-single-bg: transparent;
+  --ui-date-end-shadow: none;
+  --ui-date-end-circle: #{$color-accent};
+  --ui-date-end-circle-shadow: 0 3px 8px color-mix(in srgb, #{$color-accent} 28%, transparent);
+  --ui-date-today-shadow: none;
+  --ui-date-today-dot: '';
+  --ui-date-today-weight: 600;
+  --ui-date-outside-visibility: hidden;
+  --ui-date-title-size: 13px;
+  --ui-date-caption-size: 13px;
+  --ui-date-weekday-size: 11px;
+  --ui-date-cal-padding: 10px 12px;
+  --ui-date-nav-size: 28px;
+  --ui-date-nav-radius: 8px;
+  --ui-date-nav-border-color: transparent;
+  --ui-date-nav-shadow: var(--ui-chip-shadow);
+  --ui-date-divider: none;
+  --ui-date-sep-bg: transparent;
+  --ui-date-presets-width: 148px;
+  --ui-date-presets-padding: 8px 4px 8px 8px;
+  --ui-date-preset-padding: 6px 10px;
+  --ui-date-preset-radius: 8px;
+  --ui-date-preset-size: 13px;
+  --ui-date-preset-wrap: nowrap;
+  --ui-date-foot-padding: 2px 12px 10px;
+  --ui-date-foot-height: 30px;
+  --ui-date-foot-radius: 8px;
+  --ui-date-apply-shadow: 0 4px 12px color-mix(in srgb, #{$color-accent} 24%, transparent);
+
+  // ---------- Спливні вікна й модалка ----------
+  --ui-popover-border: none;
+  --ui-popover-radius: 14px;
+  --ui-popover-shadow: 0 10px 30px rgba(30, 27, 75, 0.12), 0 2px 6px rgba(30, 27, 75, 0.06);
+  --ui-modal-border: none;
+  --ui-modal-radius: 20px;
+  --ui-modal-shadow: 0 24px 60px rgba(30, 27, 75, 0.18);
+  --ui-modal-padding: 20px;
+  --ui-modal-gap: 14px;
+  --ui-modal-title-size: 16px;
+  // Заголовок розділу форми — темний і більший за підписи полів, зі значком: розділи не зливаються.
+  --ui-modal-section-title-size: 14px;
+  --ui-modal-section-title-weight: 600;
+  --ui-modal-section-title-transform: none;
+  --ui-modal-section-title-spacing: 0;
+  --ui-modal-section-title-color: #{$color-text};
+  --ui-modal-section-icon-bg: var(--ui-pastel-lavender);
+  --ui-modal-section-icon-color: var(--ui-pastel-lavender-ink);
+  // Шапка й підвал без ліній: розділяє відступ.
+  --ui-modal-header-pb: 0;
+  --ui-modal-footer-pt: 4px;
+  --ui-modal-divider: none;
+
+  // ---------- Списки й меню: мʼяке наведення пункту ----------
+  --ui-menu-item-radius: 8px;
+  --ui-menu-item-hover-bg: color-mix(in srgb, #{$color-accent} 7%, transparent);
+
+  // ---------- Тости: закритий відлітає швидко, стопка підтягується без затримки ----------
+  --ui-toast-move: 220ms;
+  --ui-toast-leave: 180ms;
+  --ui-toast-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+// ---------- Темна: графіт без чистого чорного; тіні — темніші за тло з тонкою верхньою підсвіткою ----------
+:root[data-theme='dark'] {
+  --ui-pastel-lavender: #2b2850;
+  --ui-pastel-lavender-ink: #bcb5ff;
+  --ui-pastel-mint: #17332a;
+  --ui-pastel-mint-ink: #83dcb4;
+  --ui-pastel-peach: #3b2619;
+  --ui-pastel-peach-ink: #f3b48b;
+  --ui-pastel-sky: #172a40;
+  --ui-pastel-sky-ink: #8fc3f4;
+  --ui-pastel-rose: #3b1c2a;
+  --ui-pastel-rose-ink: #f39cbe;
+  --ui-pastel-cream: #342c18;
+  --ui-pastel-cream-ink: #e9cf8b;
+
+  --ui-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.032), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --ui-card-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32);
+  --ui-card-inset-bg: #18181f;
+  --ui-card-inset-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.32), inset -1px -1px 3px rgba(255, 255, 255, 0.024);
+  --ui-button-border-color: #2e2e3a;
+  --ui-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.032), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --ui-control-well-bg: #191920;
+  --ui-control-well-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.28);
+  --ui-control-tray-shadow: 0 0 0 1px #33333f;
+  --ui-chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.032), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --ui-chip-active-bg: #24223f;
+  --ui-chip-active-shadow: inset 2px 2px 4px rgba(0, 0, 0, 0.28), inset -1px -1px 3px rgba(255, 255, 255, 0.024);
+  --ui-segment-bg: #18181f;
+  --ui-segment-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.28), inset -1px -1px 3px rgba(255, 255, 255, 0.024);
+  --ui-segment-active-bg: #2a2a35;
+  --ui-segment-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --ui-choice-track-bg: #18181f;
+  --ui-choice-track-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.28), inset -1px -1px 3px rgba(255, 255, 255, 0.024);
+  --ui-choice-hover-bg: rgba(255, 255, 255, 0.04);
+  --ui-choice-active-bg: #30303c;
+  --ui-choice-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 3px rgba(0, 0, 0, 0.28);
+  // У темній лінії рядків лишаються тонкими: смуга зебри на графіті ледь помітна.
+  --ui-table-head-border: 1px solid #2b2b36;
+  --ui-table-row-border: 1px solid #272731;
+  --ui-table-hover-bg: #24232f;
+  --ui-table-totals-bg: #25233d;
+  --ui-table-totals-border: 1px solid #2b2b36;
+  --ui-popover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px rgba(0, 0, 0, 0.45);
+  --ui-modal-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px rgba(0, 0, 0, 0.5);
+  --ui-date-end-circle-shadow: 0 3px 8px rgba(0, 0, 0, 0.36);
+  --ui-menu-item-hover-bg: rgba(255, 255, 255, 0.05);
+}
+
+// Поля на сірій підкладці — білі з тонкою рамкою: сіре поле на сірому тлі не читається.
+// Підкладка — `.ui-tray` (розгорнута частина форми) і вдавлена картка; біла поверхня
+// всередині неї (`.ui-surface`) повертає звичайні поля-лунки.
+.ui-tray,
+.ui-card--inset {
+  --ui-control-bg: #{$color-surface};
+  --ui-control-shadow: var(--ui-control-tray-shadow);
+}
+
+.ui-surface {
+  --ui-control-bg: var(--ui-control-well-bg);
+  --ui-control-shadow: var(--ui-control-well-shadow);
+}
+
+// Хвиля натискання на головній кнопці — біла, трохи щільніша (див. helpers/ripple.helper).
+.ui-btn--primary { --ui-ripple-opacity: 0.14; }
+
+// Пошук у смузі фільтрів — така сама біла таблетка, як фільтри поруч.
+.filters {
+  --ui-control-bg: #{$color-surface};
+  --ui-control-border-color: transparent;
+  --ui-control-shadow: var(--ui-chip-shadow);
+  --ui-control-radius: 999px;
+}
+
+// Підкладки іконок показників по черзі пастелями; самі значки не міняємо.
+@each $i, $name in (1: 'lavender', 2: 'mint', 3: 'peach', 4: 'sky', 5: 'rose', 6: 'cream') {
+  .ui-kpi__card:nth-child(6n + #{$i}) {
+    --ui-kpi-icon-bg: var(--ui-pastel-#{$name});
+    --ui-kpi-icon-color: var(--ui-pastel-#{$name}-ink);
+  }
+}
+
+// Колір, заданий карті (`pastel`), — сильніший за черговість: одна метрика — один колір скрізь.
+// Імена в лапках: без них Sass вважає «lavender» кольором і попереджає при підстановці.
+@each $name in ('lavender', 'mint', 'peach', 'sky', 'rose', 'cream') {
+  .ui-kpi__card[data-pastel='#{$name}'] {
+    --ui-kpi-icon-bg: var(--ui-pastel-#{$name});
+    --ui-kpi-icon-color: var(--ui-pastel-#{$name}-ink);
+  }
+}
+
+// Таблиця: однорядкова комірка — на рівні першого рядка сусідньої дворядкової (не посередині).
+// Кнопки рядка — центром на першому рядку: верхній відступ менший на половину різниці висот.
+:root {
+  --ui-table-cell-valign: top;
+  --ui-table-toggle-valign: top;
+  --ui-table-actions-valign: top;
+  // Кнопка «⋯» 28px проти рядка тексту ~18px: на 5px вище за відступ комірки — центр на першому рядку.
+  --ui-table-actions-pt: calc(var(--ui-table-cell-py) - 5px);
+  // Широка таблиця: мʼяка тінь біля краю, за яким ще є колонки.
+  --ui-table-edge: linear-gradient(to left, rgba(30, 27, 75, 0.1), rgba(30, 27, 75, 0));
+}
+
+:root[data-theme='dark'] {
+  --ui-table-edge: linear-gradient(to left, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0));
+}

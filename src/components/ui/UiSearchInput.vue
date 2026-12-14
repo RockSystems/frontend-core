@@ -55,10 +55,13 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  // Висота — як у полів і фільтрів поруч (32px у пресеті), а не з відступів і шрифту (36px).
+  height: var(--ui-control-height, auto);
   padding: 6px 10px;
-  background: $color-page-bg;
-  border: 1px solid $color-border;
-  border-radius: 8px;
+  background: var(--ui-control-bg, #{$color-page-bg});
+  border: 1px solid var(--ui-control-border-color, #{$color-border});
+  border-radius: var(--ui-control-radius, 8px);
+  box-shadow: var(--ui-control-shadow, none);
   color: $color-muted;
 
   &__input {

@@ -7,7 +7,8 @@
 
 import { SharedConfig } from '../../config'
 import { CircleAlert, FoldHorizontal, FunnelX, Inbox, RotateCcw, RotateCw, SearchX, UnfoldHorizontal } from '@lucide/vue'
-import { computed, inject, provide, ref } from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { computed, inject, onMounted, onUpdated, provide, ref, useTemplateRef } from 'vue'
 import UiButton from './UiButton.vue'
 import UiIconButton from './UiIconButton.vue'
 import type { ResettableFilters } from '../../composables/useServerList'
@@ -57,6 +58,67 @@ const widths = inject(TABLE_WIDTHS_KEY, null)
 const widthsResetLabel = SharedConfig.get().labels.columnWidthsReset
 // Наведено на значок — межі змінених колонок світяться (table.scss).
 const isWidthsPreview = ref(false)
+
+// Широка таблиця, що прокручується вбік: тінь біля краю, за яким ще є колонки (ручка
+// `--ui-table-edge`), — інакше не видно, що «Рентабельність» сховалась праворуч. Лише поки є куди гортати.
+const scrollEl = useTemplateRef<HTMLElement>('scroll')
+const edges = ref({ left: false, right: false })
+// Пишемо лише зміну: новий обʼєкт на кожен замір перемальовує картку, а перемальовка
+// (onUpdated) міряє знову — нескінченний цикл оновлень.
+function setEdges(left: boolean, right: boolean): void {
+  if (edges.value.left !== left || edges.value.right !== right) edges.value = { left, right }
+}
+function measureEdges(): void {
+  const el = scrollEl.value
+  if (!el) {
+    setEdges(false, false)
+    return
+  }
+  const max = el.scrollWidth - el.clientWidth
+  setEdges(el.scrollLeft > 1, el.scrollLeft < max - 1)
+}
+useEventListener(scrollEl, 'scroll', measureEdges, { passive: true })
+useResizeObserver(scrollEl, () => {
+  measureEdges()
+  measureInsets()
+})
+// Ширина таблиці змінюється з даними (прийшли рядки, змінились колонки) — розмір області ні.
+const tableEl = ref<HTMLElement | null>(null)
+useResizeObserver(tableEl, () => {
+  measureEdges()
+  measureInsets()
+})
+// Закріплені колонки (sticky, як «Водій» і «Години» в табелі): тінь — на їхній межі, а не на
+// краю картки, — бо ховаються колонки саме під ними. Міряємо по рядку шапки. Знизу тінь
+// закінчується над горизонтальною смугою прокрутки, а не лягає на неї.
+const edgeInsets = ref({ left: 0, right: 0, bottom: 0 })
+function measureInsets(): void {
+  const el = scrollEl.value
+  const row = el?.querySelector('thead tr') ?? el?.querySelector('tr')
+  let left = 0
+  let right = 0
+  const bottom = el ? el.offsetHeight - el.clientHeight : 0
+  if (el && row) {
+    const box = el.getBoundingClientRect()
+    for (const cell of Array.from(row.children) as HTMLElement[]) {
+      const style = getComputedStyle(cell)
+      if (style.position !== 'sticky') continue
+      const rect = cell.getBoundingClientRect()
+      if (style.left !== 'auto') left = Math.max(left, rect.right - box.left)
+      if (style.right !== 'auto') right = Math.max(right, box.right - rect.left)
+    }
+  }
+  const prev = edgeInsets.value
+  if (prev.left !== left || prev.right !== right || prev.bottom !== bottom) edgeInsets.value = { left, right, bottom }
+}
+function trackTable(): void {
+  const table = scrollEl.value?.querySelector('table') ?? null
+  if (table !== tableEl.value) tableEl.value = table
+  measureEdges()
+  measureInsets()
+}
+onMounted(trackTable)
+onUpdated(trackTable)
 </script>
 
 <template>
@@ -87,7 +149,20 @@ const isWidthsPreview = ref(false)
       </UiButton>
     </div>
 
-    <div v-else class="ui-table-card__scroll">
+    <div v-else class="ui-table-card__body">
+    <span
+      class="ui-table-card__edge ui-table-card__edge--left"
+      :class="{ 'is-shown': edges.left }"
+      :style="{ left: `${edgeInsets.left}px`, bottom: `${edgeInsets.bottom}px` }"
+      aria-hidden="true"
+    />
+    <span
+      class="ui-table-card__edge ui-table-card__edge--right"
+      :class="{ 'is-shown': edges.right }"
+      :style="{ right: `${edgeInsets.right}px`, bottom: `${edgeInsets.bottom}px` }"
+      aria-hidden="true"
+    />
+    <div ref="scroll" class="ui-table-card__scroll">
       <div v-if="widths?.hasOwn.value" class="ui-table-card__corner">
         <UiIconButton
           class="ui-table-card__cap"
@@ -105,6 +180,7 @@ const isWidthsPreview = ref(false)
         </UiIconButton>
       </div>
       <slot />
+    </div>
     </div>
 
     <!-- Кнопка — у смузі підвалу праворуч, з тією ж рамкою й фоном: лінія
@@ -137,9 +213,10 @@ const isWidthsPreview = ref(false)
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: 12px;
+  background: var(--ui-card-bg, #{$color-surface});
+  border: var(--ui-card-border, 1px solid #{$color-border});
+  border-radius: var(--ui-card-radius, 12px);
+  box-shadow: var(--ui-card-shadow, none);
   overflow: hidden;
 
   &--fit {
@@ -170,12 +247,12 @@ const isWidthsPreview = ref(false)
     padding-left: 12px;
     border-bottom: 1px solid $color-border;
     border-radius: 0;
-    background: linear-gradient(to right, transparent, $color-page-bg 12px);
+    background: linear-gradient(to right, transparent, var(--ui-table-head-bg, #{$color-page-bg}) 12px);
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms ease;
 
-    &:hover:not(:disabled) { background: linear-gradient(to right, transparent, $color-page-bg 12px); color: $color-accent-ink; }
+    &:hover:not(:disabled) { background: linear-gradient(to right, transparent, var(--ui-table-head-bg, #{$color-page-bg}) 12px); color: $color-accent-ink; }
 
     &:hover,
     &:focus-visible {
@@ -214,6 +291,34 @@ const isWidthsPreview = ref(false)
   &__scroll {
     overflow: auto;
     flex: 1;
+  }
+
+  // Обгортка області прокрутки — опора для тіней країв; сама не прокручується.
+  &__body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  // Тінь біля краю, за яким ще є колонки. Без ручки `--ui-table-edge` її немає.
+  &__edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 4;
+    width: var(--ui-table-edge-width, 24px);
+    background: var(--ui-table-edge, none);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+
+    // Відступ від краю — ширина закріплених колонок (style з measureInsets), без них 0.
+    &--left { left: 0; transform: scaleX(-1); }
+    &--right { right: 0; }
+
+    &.is-shown { opacity: 1; }
   }
 
   // Підвал лишається як був (зі своєю рамкою й фоном), поруч — клітинка

@@ -73,6 +73,12 @@ const uid = useId();
   &__list {
     display: flex;
     flex-wrap: wrap;
+    align-self: flex-start;
+    gap: var(--ui-choice-gap, 0);
+    padding: var(--ui-choice-track-padding, 0);
+    border-radius: var(--ui-choice-radius, #{$radius});
+    background: var(--ui-choice-track-bg, transparent);
+    box-shadow: var(--ui-choice-track-shadow, none);
   }
 
   &__item {
@@ -82,17 +88,17 @@ const uid = useId();
     max-width: max-content;
 
     & + & {
-      margin-left: -1px;
+      margin-left: var(--ui-choice-overlap, -1px);
     }
 
     &:first-child .segmented-control__label {
-      border-top-left-radius: $radius;
-      border-bottom-left-radius: $radius;
+      border-top-left-radius: var(--ui-choice-radius, #{$radius});
+      border-bottom-left-radius: var(--ui-choice-radius, #{$radius});
     }
 
     &:last-child .segmented-control__label {
-      border-top-right-radius: $radius;
-      border-bottom-right-radius: $radius;
+      border-top-right-radius: var(--ui-choice-radius, #{$radius});
+      border-bottom-right-radius: var(--ui-choice-radius, #{$radius});
     }
   }
 
@@ -108,14 +114,15 @@ const uid = useId();
   &__label {
     display: flex;
     padding: 8px 16px;
-    border: 1px solid $color-border-strong;
-    background: $color-surface;
-    color: $color-text;
+    border: var(--ui-choice-border, 1px solid #{$color-border-strong});
+    border-radius: var(--ui-choice-item-radius, 0);
+    background: var(--ui-choice-bg, #{$color-surface});
+    color: var(--ui-choice-color, #{$color-text});
     font-size: 14px;
     cursor: pointer;
-    transition: background-color 120ms ease, border-color 120ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 
-    &:hover { background: $color-page-bg; }
+    &:hover { background: var(--ui-choice-hover-bg, #{$color-page-bg}); }
   }
 
   &__input:focus-visible + &__label {
@@ -134,9 +141,10 @@ const uid = useId();
   &__input:checked + &__label {
     position: relative;
     z-index: 1;
-    border-color: $color-accent;
-    background: $color-accent-dim;
-    color: $color-accent-ink;
+    border-color: var(--ui-choice-active-border-color, #{$color-accent});
+    background: var(--ui-choice-active-bg, #{$color-accent-dim});
+    color: var(--ui-choice-active-color, #{$color-accent-ink});
+    box-shadow: var(--ui-choice-active-shadow, none);
   }
 }
 </style>
