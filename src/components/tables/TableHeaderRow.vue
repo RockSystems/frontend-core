@@ -19,6 +19,7 @@ import { SharedConfig } from '../../config'
 import { TABLE_CARD_KEY } from './tableCard.context'
 import { TableViewState } from './tableView'
 import { TableColumnKind } from './tableColumnKind'
+import UiBadge from '../ui/UiBadge.vue'
 
 // Межа колонки для зміни ширини. Тягне й зберігає useVirtualTable; тут лише
 // місце й id колонки (`data-col`), а видно межу, лише коли таблиця це вміє.
@@ -124,6 +125,10 @@ watchEffect((onCleanup) => {
             </button>
             <span v-else class="t__th-sub">{{ subOf(header)?.header }}</span>
           </template>
+        </span>
+        <!-- Невидима плашка найдовшого значення (meta.widest): колонка не вужча за неї. -->
+        <span v-if="header.column.columnDef.meta?.widest" class="t__widest" aria-hidden="true">
+          <UiBadge>{{ header.column.columnDef.meta.widest }}</UiBadge>
         </span>
         <span class="t__resize" :title="resizeTitle" @click.stop />
       </th>

@@ -70,6 +70,10 @@
   --ui-kpi-body-align: stretch;
   --ui-kpi-body-justify: flex-start;
   --ui-kpi-balance: 1;
+  // Плиток менше, ніж влазить у ряд, — кожна не ширша за це, без порожнечі на пів екрана.
+  --ui-kpi-max: 300px;
+  // Тінь плиток з числами — на 20% сильніша за тінь карток: плитка виділяється на картці.
+  --ui-kpi-shadow: 0 1px 2px rgba(30, 27, 75, 0.038), 0 4px 14px rgba(30, 27, 75, 0.048);
 
   // ---------- Кнопки: 34px, радіус 12, вторинні — білі піднесені ----------
   --ui-button-height: 32px;
@@ -172,8 +176,9 @@
   --ui-table-row-border: 1px solid transparent;
   --ui-table-stripe-bg: color-mix(in srgb, #{$color-text} 3%, transparent);
   --ui-table-hover-bg: #f8f7ff;
-  --ui-table-totals-bg: #f4f2ff;
-  --ui-table-totals-border: 1px solid #ededf3;
+  // Підсумки — тло картки й лінія зверху: синювата заливка читалась як виділений рядок.
+  --ui-table-totals-bg: var(--ui-card-bg, #fff);
+  --ui-table-totals-border: 1px solid #dcdce6;
   --ui-table-key-weight: 500;
   --ui-table-sub-weight: 400;
 
@@ -272,6 +277,7 @@
   --ui-pastel-cream-ink: #e9cf8b;
 
   --ui-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.032), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --ui-kpi-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.038), 0 1px 2px rgba(0, 0, 0, 0.24);
   --ui-card-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.32);
   --ui-card-inset-bg: #18181f;
   --ui-card-inset-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.32), inset -1px -1px 3px rgba(255, 255, 255, 0.024);
@@ -296,8 +302,8 @@
   --ui-table-head-border: 1px solid #2b2b36;
   --ui-table-row-border: 1px solid #272731;
   --ui-table-hover-bg: #24232f;
-  --ui-table-totals-bg: #25233d;
-  --ui-table-totals-border: 1px solid #2b2b36;
+  --ui-table-totals-bg: var(--ui-card-bg, #1c1c24);
+  --ui-table-totals-border: 1px solid #3a3a48;
   --ui-popover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px rgba(0, 0, 0, 0.45);
   --ui-modal-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px rgba(0, 0, 0, 0.5);
   --ui-date-end-circle-shadow: 0 3px 8px rgba(0, 0, 0, 0.36);
