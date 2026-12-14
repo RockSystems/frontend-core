@@ -18,6 +18,7 @@ const props = withDefaults(defineProps<{
 const MIN_WIDTH = { md: 200, lg: 220 } as const
 const root = useTemplateRef<HTMLElement>('root')
 const columns = ref<number | null>(null)
+const maxWidth = ref<string | null>(null)
 
 function balance(): void {
   const el = root.value
@@ -31,13 +32,21 @@ function balance(): void {
   const fit = Math.max(1, Math.floor((el.clientWidth + gap) / (MIN_WIDTH[props.size] + gap)))
   const rows = Math.ceil(props.cards.length / fit)
   columns.value = Math.ceil(props.cards.length / rows)
+  // Карток менше, ніж влазить у ряд: не розтягуємо їх на всю ширину (дві плитки по пів
+  // екрана — порожнеча), а обмежуємо ручкою `--ui-kpi-max`. Без ручки — як було.
+  const max = style.getPropertyValue('--ui-kpi-max').trim()
+  maxWidth.value = max && rows === 1 && props.cards.length < fit ? max : null
 }
 
 useResizeObserver(root, balance)
 watch(() => [props.cards.length, props.size], balance)
 
 const gridStyle = computed(() =>
-  columns.value ? { gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))` } : undefined,
+  columns.value
+    ? {
+        gridTemplateColumns: `repeat(${columns.value}, minmax(0, ${maxWidth.value ?? '1fr'}))`,
+      }
+    : undefined,
 )
 </script>
 
@@ -84,7 +93,7 @@ const gridStyle = computed(() =>
     background: var(--ui-card-bg, #{$color-surface});
     border: var(--ui-card-border, 1px solid #{$color-border});
     border-radius: var(--ui-kpi-radius, 10px);
-    box-shadow: var(--ui-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.03));
+    box-shadow: var(--ui-kpi-shadow, var(--ui-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.03)));
   }
 
   &__icon {

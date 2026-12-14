@@ -145,6 +145,8 @@
 .t__row--totals .t__td {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  // Лінія над підсумками — на комірках: у таблиці з border-collapse: separate рамка рядка не видна.
+  border-top: var(--ui-table-totals-border, var(--ui-table-row-border, 1px solid #{$color-border}));
 }
 
 // Заголовок у два рядки: назва + підказка під нею (напр. «зібрано / внесено»
@@ -156,6 +158,19 @@
   margin-left: 1px;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
+}
+
+// Невидима плашка найдовшого значення колонки (meta.widest): задає ширину, місця по висоті
+// не займає. Текст шапки (першим елементом) лишається як був.
+.t__widest {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: normal;
 }
 
 // Значок «i» біля назви колонки, яка сама себе не пояснює.
