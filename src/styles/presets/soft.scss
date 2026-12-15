@@ -28,6 +28,11 @@
   --ui-caption-spacing: 0;
   --ui-caption-size: 13px;
   --ui-caption-weight: 500;
+  // Підпис розділу (міксин sectionCaption) — як назва картки: сірий 13px без капсу зливався
+  // з рядками під ним того ж розміру.
+  --ui-section-caption-size: 14px;
+  --ui-section-caption-weight: 600;
+  --ui-section-caption-color: #{$color-text};
 
   // ---------- Картки: білі, без рамки, мʼяка тінь, радіус 16 ----------
   --ui-card-bg: #{$color-surface};
