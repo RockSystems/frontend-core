@@ -6,7 +6,7 @@
 // (`FormErrorScope`). Політика тут, а не try/catch у кожній модалці: там закрити
 // вікно на помилці було одним рядком — і так губили введене.
 
-import { nextTick } from 'vue'
+import { nextTick, watch } from 'vue'
 import { useFieldArray } from 'vee-validate'
 import type { z } from 'zod'
 import { AppError } from '../api/errors'
@@ -15,6 +15,7 @@ import type { PathInto } from '../helpers/form.helper'
 import { ActionCancelledError } from '../errors/actionCancelled'
 import { ApiErrorHelper } from '../errors/apiError.helper'
 import { FormErrorScope } from '../errors/formErrorScope'
+import { ServerFieldErrors, valueAtPath } from '../errors/serverFieldErrors'
 
 interface ErrorPaths {
   /** Поле бека → поле форми, лише для змістовних перейменувань (`payment_date` → «Дата»). */
@@ -32,6 +33,11 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
   const { errorPaths, ...formConfig } = config
   const { handleSubmit: vvHandleSubmit, ...form } = useMyForm(schema, formConfig)
 
+  // Відмова бека під полем живе, доки не змінять саме це поле (див. ServerFieldErrors):
+  // перевірка сусіднього поля проганяє схему й інакше стирала б її.
+  const serverErrors = new ServerFieldErrors((path) => valueAtPath(form.values, path))
+  watch(form.errors, (errors) => serverErrors.restore(errors, form.setFieldError))
+
   /**
    * Віддати помилку формі — для сабміту, що ловить її сам (повтор, плитки чеків).
    * `true` — уся відмова лягла в поля форми, тост не потрібен.
@@ -45,7 +51,11 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
     const paths = errorPaths?.(form.fNames, form.values) ?? {}
     const fieldPaths = paths.fieldPaths ?? form.fieldPaths
 
-    ApiErrorHelper.applyToForm(error, { setErrors: form.setErrors, fieldPaths }, paths.map)
+    const setErrors = (fields: Record<string, string>) => {
+      serverErrors.remember(fields)
+      form.setErrors(fields)
+    }
+    ApiErrorHelper.applyToForm(error, { setErrors, fieldPaths }, paths.map)
     focusFirstError()
 
     return ApiErrorHelper.fitsForm(error, fieldPaths, paths.map)
@@ -66,7 +76,12 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
     )
 
     // Повторний Enter, поки йде перший запит, не шле другий.
-    return (event?: Event) => (form.isSubmitting.value ? Promise.resolve() : run(event))
+    return (event?: Event) => {
+      if (form.isSubmitting.value) return Promise.resolve()
+      // Новий сабміт — відповідь бека нова: старі відмови не тримаємо.
+      serverErrors.clear()
+      return run(event)
+    }
   }
 
   return { ...form, handleSubmit, showError }
