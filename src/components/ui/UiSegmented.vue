@@ -97,7 +97,7 @@ function onKeydown(event: KeyboardEvent): void {
     gap: 6px;
     padding: var(--ui-segment-item-padding, 5px 12px);
     border: none;
-    border-radius: var(--ui-segment-item-radius, 6px);
+    border-radius: var(--ui-segment-item-radius, 5px);
     background: transparent;
     font-size: 12px;
     color: $color-muted;

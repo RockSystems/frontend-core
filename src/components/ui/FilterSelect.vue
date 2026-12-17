@@ -474,7 +474,7 @@ function onSelect(value: unknown): void {
   align-items: center;
   gap: 8px;
   padding: var(--ui-menu-item-padding, 7px 8px);
-  border-radius: var(--ui-menu-item-radius, #{$radius});
+  border-radius: var(--ui-menu-item-radius, max(calc(var(--ui-popover-radius, 10px) - 5px), calc(var(--ui-popover-radius, 10px) / 2)));
   font-size: 13px;
   color: $color-text;
   cursor: pointer;

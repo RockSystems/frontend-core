@@ -137,7 +137,7 @@
   --ui-segment-bg: #ececf3;
   --ui-segment-border: none;
   --ui-segment-radius: 12px;
-  --ui-segment-item-radius: 9px;
+  --ui-segment-item-radius: 10px;
   --ui-segment-item-padding: 6px 14px;
   --ui-segment-shadow: inset 2px 2px 5px rgba(30, 27, 75, 0.064), inset -2px -2px 5px rgba(255, 255, 255, 0.72);
   --ui-segment-active-bg: #{$color-surface};
@@ -149,7 +149,7 @@
   --ui-tabs-shadow: var(--ui-segment-shadow);
   --ui-tabs-radius: var(--ui-segment-radius);
   --ui-tabs-padding: 3px;
-  --ui-tabs-item-radius: var(--ui-segment-item-radius);
+  --ui-tabs-item-radius: 9px;
   --ui-tabs-item-padding: 5px 14px;
   --ui-tabs-item-size: 13px;
 
@@ -257,7 +257,7 @@
   --ui-modal-divider: none;
 
   // ---------- Списки й меню: мʼяке наведення пункту ----------
-  --ui-menu-item-radius: 8px;
+  --ui-menu-item-radius: 10px;
   --ui-menu-item-hover-bg: color-mix(in srgb, #{$color-accent} 7%, transparent);
 
   // ---------- Тости: закритий відлітає швидко, стопка підтягується без затримки ----------
