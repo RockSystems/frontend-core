@@ -230,7 +230,7 @@ function remove(by: TBy): void {
   &__menu-item {
     padding: 7px 10px;
     border: none;
-    border-radius: 6px;
+    border-radius: max(calc(var(--ui-popover-radius, 12px) - 6px), calc(var(--ui-popover-radius, 12px) / 2));
     background: none;
     font-size: 13px;
     color: $color-text;

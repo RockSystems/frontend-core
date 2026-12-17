@@ -91,7 +91,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
     flex-shrink: 0;
     padding: 2px;
     border: none;
-    border-radius: 4px;
+    border-radius: max(calc(var(--ui-control-radius, 8px) - 7px), 4px);
     background: transparent;
     color: $color-muted;
     cursor: pointer;
