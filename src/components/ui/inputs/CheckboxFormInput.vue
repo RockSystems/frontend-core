@@ -1,8 +1,12 @@
 <script setup lang="ts">
 // Прапорець у формі (vee-validate) — CheckboxInput, привʼязаний до поля.
 // FilterCheckbox — інше: чип рядка фільтрів, не поле форми.
+//
+// Через SmartField, як решта полів форми: помилка (і відмова бека) стоїть під
+// прапорцем, і форма прокручує до неї. Свій підпис у прапорця справа, тож
+// підпису SmartField над ним немає.
 
-import { Field } from 'vee-validate'
+import SmartField from './SmartField.vue'
 import CheckboxInput from './CheckboxInput.vue'
 
 defineProps<{
@@ -14,20 +18,12 @@ defineProps<{
 </script>
 
 <template>
-  <!-- unchecked-value: без нього знята галочка стає undefined, і z.boolean() мовчки
-       блокує сабміт — прапорець помилок не показує. -->
-  <Field
-    v-slot="{ value, handleChange }"
-    :name="name"
-    type="checkbox"
-    :value="true"
-    :unchecked-value="false"
-  >
+  <SmartField v-slot="{ value, handleChange }" :name="name" label="">
     <CheckboxInput
       :model-value="value === true"
       :label="label"
       :hint="hint"
       @update:model-value="handleChange($event)"
     />
-  </Field>
+  </SmartField>
 </template>
