@@ -198,6 +198,14 @@ useHotkey('Escape', (event) => {
     color: $color-muted;
   }
 
+  &__read-only {
+    flex: none;
+    margin: 0;
+    font-size: 13px;
+    color: $color-warning-ink;
+    text-align: right;
+  }
+
   // ----- Футер + кнопки -----------------------------------------------------
   &__footer {
     flex: none;
