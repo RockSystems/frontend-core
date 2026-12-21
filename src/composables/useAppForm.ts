@@ -15,6 +15,7 @@ import type { PathInto } from '../helpers/form.helper'
 import { ActionCancelledError } from '../errors/actionCancelled'
 import { ApiErrorHelper } from '../errors/apiError.helper'
 import { FormErrorScope } from '../errors/formErrorScope'
+import { handleApiError } from '../errors/useHandleError'
 import { ServerFieldErrors, valueAtPath } from '../errors/serverFieldErrors'
 
 interface ErrorPaths {
@@ -69,6 +70,7 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
             await fn(values)
           } catch (error) {
             if (showError(error)) claim(error)
+            else handleApiError(error)
           }
         }),
       // Схема не пропустила — так само до першого поля з помилкою.

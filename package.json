@@ -1,6 +1,6 @@
 {
   "name": "@rock555/frontend-core",
-  "version": "3.14.6",
+  "version": "3.14.7",
   "description": "Спільне фронтове ядро: API-клієнт, таблиці, форми, модалки, хелпери",
   "license": "UNLICENSED",
   "repository": {
