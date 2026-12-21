@@ -13,7 +13,7 @@
 //   </ModalCard>
 
 import { X } from '@lucide/vue'
-import { onMounted, useTemplateRef } from 'vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
 import UiIconButton from '../ui/UiIconButton.vue'
 import { SharedConfig } from '../../config'
 
@@ -28,9 +28,15 @@ interface Props {
   size?: 'sm' | 'md'
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 const labels = SharedConfig.get().labels
 const emit = defineEmits<{ close: []; submit: [] }>()
+
+const readOnlyReason = computed(() => props.form ? SharedConfig.get().readOnly?.() ?? null : null)
+
+function submit(): void {
+  if (readOnlyReason.value === null) emit('submit')
+}
 
 // Атрибут `autofocus` браузер виконує раз на сторінку, а модалка зʼявляється
 // пізніше — тож фокус ставимо самі. Кадр чекаємо, щоб діалог не перехопив його.
@@ -48,7 +54,7 @@ onMounted(() => requestAnimationFrame(() => root.value?.querySelector<HTMLElemen
     class="modal"
     :class="{ 'modal--sm': size === 'sm' }"
     :novalidate="form || undefined"
-    @submit.prevent="emit('submit')"
+    @submit.prevent="submit"
   >
     <header class="modal__header">
       <div>
@@ -65,6 +71,8 @@ onMounted(() => requestAnimationFrame(() => root.value?.querySelector<HTMLElemen
     <div class="modal__body">
       <slot />
     </div>
+
+    <p v-if="readOnlyReason" class="modal__read-only" role="status">{{ readOnlyReason }}</p>
 
     <footer
       v-if="$slots.footer"

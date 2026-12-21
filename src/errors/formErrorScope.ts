@@ -44,7 +44,9 @@ export const FormErrorScope = {
     if (active.size === 0) return false
 
     const item: Pending = { error, notify, done: false }
-    for (const pending of active) pending.push(item)
+    for (const pending of active) {
+      if (!pending.some(other => other.error === error)) pending.push(item)
+    }
 
     return true
   },

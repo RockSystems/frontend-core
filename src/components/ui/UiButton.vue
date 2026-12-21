@@ -27,7 +27,8 @@ const props = withDefaults(defineProps<{
   type: 'button',
 })
 
-const isDisabled = computed(() => props.disabled || props.isLoading)
+const readOnlyReason = computed(() => props.type === 'submit' ? SharedConfig.get().readOnly?.() ?? null : null)
+const isDisabled = computed(() => props.disabled || props.isLoading || readOnlyReason.value !== null)
 
 const target = computed(() => props.to ?? props.href)
 const link = SharedConfig.get().link
@@ -38,7 +39,7 @@ const link = SharedConfig.get().link
        class/@click, навішані ззовні, не потрапляють на елемент. -->
   <component
     :is="target ? link.component : 'button'"
-    v-bind="target ? { [link.prop]: target } : { type, disabled: isDisabled }"
+    v-bind="target ? { [link.prop]: target } : { type, disabled: isDisabled, title: readOnlyReason ?? undefined }"
     class="ui-btn"
     :class="[`ui-btn--${variant}`, `ui-btn--${size}`]"
   >

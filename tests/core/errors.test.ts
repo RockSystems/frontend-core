@@ -208,6 +208,18 @@ describe('form errors: a field error under the field, a form error in a toast', 
     expect(notifyError).toHaveBeenCalledTimes(1)
   })
 
+  it('toasts once an error both the request and the form report', async () => {
+    const error = apiError(403, { code: 'FORBIDDEN', errors: [{ code: 'FORBIDDEN' }] })
+
+    await FormErrorScope.run(async () => {
+      handleApiError(error)
+      handleApiError(error)
+    })
+
+    expect(notifyError).toHaveBeenCalledTimes(1)
+    expect(notifyError).toHaveBeenCalledWith('no rights', expect.anything())
+  })
+
   it('toasts straight away when no form is submitting', () => {
     handleApiError(fieldError())
 
