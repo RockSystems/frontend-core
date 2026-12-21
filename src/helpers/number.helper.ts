@@ -57,9 +57,12 @@ export class NumberHelper {
         return `${NumberHelper.format(value)} ${word}`
     }
 
-    /** До двох знаків: 0.1 + 0.2 -> 0.3. */
+    /** До двох знаків: 0.1 + 0.2 -> 0.3. Половина — від нуля, як в Intl: 1.005 -> 1.01, -1.005 -> -1.01. */
     static round(value: number): number {
-        return Math.round((value + Number.EPSILON) * 100) / 100
+        // Зсув через запис числа, а не множення: 1.005 * 100 = 100.49999999999999.
+        const shifted = Number(`${Math.abs(value)}e2`)
+        const cents = Number.isNaN(shifted) ? Math.abs(value) * 100 : shifted
+        return (Math.sign(value) * Math.round(cents)) / 100 + 0
     }
 
     /** Введення людини: кома чи крапка, пробіли між розрядами. Порожнє й нечислове — 0. */

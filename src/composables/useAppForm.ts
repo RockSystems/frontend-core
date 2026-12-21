@@ -72,10 +72,13 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
       form.setErrors(fields)
     }
     ApiErrorHelper.applyToForm(error, { setErrors, fieldPaths }, paths.map)
-    focusFirstError()
+    focusFirstError(submitted)
 
     return ApiErrorHelper.fitsForm(error, fieldPaths, paths.map)
   }
+
+  /** Форма, яку відправили: на сторінці може бути ще одна нижче. */
+  let submitted: HTMLFormElement | null = null
 
   function handleSubmit(fn: (values: z.infer<T>) => Promise<unknown>) {
     const run = vvHandleSubmit(
@@ -89,12 +92,13 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
           }
         }),
       // Схема не пропустила — так само до першого поля з помилкою.
-      () => focusFirstError(),
+      () => focusFirstError(submitted),
     )
 
     // Повторний Enter, поки йде перший запит, не шле другий.
     return (event?: Event) => {
       if (form.isSubmitting.value) return Promise.resolve()
+      submitted = event?.target instanceof Element ? event.target.closest('form') : null
       // Новий сабміт — відповідь бека нова: старі відмови не тримаємо.
       serverErrors.clear()
       feedbackSlot.feedback.value = null
@@ -107,12 +111,13 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
 
 /**
  * До першого поля з помилкою: прокрутити до нього й поставити фокус — людина одразу бачить,
- * що виправити. Форма — остання на сторінці (модалка поверх інших); помилку показує SmartField.
+ * що виправити. Форму не знаємо (сабміт без події) — остання на сторінці: модалка поверх інших.
+ * Помилку показує SmartField.
  */
-function focusFirstError(): void {
+function focusFirstError(submitted: HTMLFormElement | null): void {
   void nextTick(() => {
-    const forms = document.querySelectorAll('form')
-    const field = forms[forms.length - 1]?.querySelector('.ui-errors')?.closest('.smart-field, .segmented-control')
+    const form = submitted?.isConnected ? submitted : [...document.querySelectorAll('form')].at(-1)
+    const field = form?.querySelector('.ui-errors')?.closest('.smart-field, .segmented-control')
     if (!field) return
 
     field.scrollIntoView({ block: 'center', behavior: 'smooth' })

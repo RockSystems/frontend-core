@@ -15,7 +15,7 @@
 // свій мінімум: стискати їх до заголовка, коли прокрутка вже є, — лише різати текст.
 
 import { useDebounceFn, useEventListener, useResizeObserver } from '@vueuse/core'
-import { computed, nextTick, provide, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, provide, ref, watch, type Ref } from 'vue'
 import { TABLE_WIDTHS_KEY } from '../components/tables/tableCard.context'
 import { columnTitleOf, TableTextState } from '../components/tables/tableText'
 import { TableViewState } from '../components/tables/tableView'
@@ -335,6 +335,16 @@ export function useTableWidths(options: {
   useEventListener(options.table, 'pointerup', endDrag)
   useEventListener(options.table, 'pointercancel', endDrag)
 
+  // Таблиця зникла посеред перетягування (порожня відповідь, перехід) — pointerup до неї вже
+  // не дійде, і сторінка лишалась би з курсором зміни ширини.
+  function dropDrag(): void {
+    if (!drag) return
+    drag = null
+    document.body.classList.remove('t-resizing')
+  }
+  watch(options.table, dropDrag)
+  onScopeDispose(dropDrag)
+
   function keepWidths(own: Record<string, number>): void {
     if (!options.widthsKey) return
     TableWidthsState.set(options.widthsKey, own)
@@ -360,13 +370,23 @@ export function useTableWidths(options: {
   })
 
   // Обрізаному — початок тексту в підказці й курсор-рука: клік відкриває весь.
+  // Дані оновились чи колонка поширшала — підказку переписуємо або знімаємо; чужу не чіпаємо.
   const showFullHint = SharedConfig.get().labels.tableShowFull
+  const ownTitles = new WeakMap<HTMLElement, string>()
   useEventListener(options.table, 'mouseover', (event: MouseEvent) => {
     const target = event.target instanceof Element ? event.target.closest<HTMLElement>('.t__cell, .t__sub') : null
-    if (!target || target.title || !isCut(target)) return
+    if (!target || (target.title && target.title !== ownTitles.get(target))) return
+    if (!isCut(target)) {
+      if (ownTitles.delete(target)) {
+        target.removeAttribute('title')
+        target.classList.remove('is-cut')
+      }
+      return
+    }
     const text = target.innerText.trim()
     const start = text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX)}…` : text
     target.title = showFullHint ? `${start}\n\n${showFullHint}` : start
+    ownTitles.set(target, target.title)
     target.classList.add('is-cut')
   })
 

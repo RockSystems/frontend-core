@@ -25,8 +25,8 @@ export async function fetchAllWithoutPagination<T, R>(
 
         aggregated.push(...processedItems);
 
-        // Самый надежный способ проверки пагинации Laravel:
-        hasMore = !!(links?.next && meta && meta.current_page < meta.last_page);
+        // Границу сверяем со своим счётчиком: ответ, который не меняет current_page, крутил бы запросы вечно.
+        hasMore = !!(links?.next && meta && page < meta.last_page);
         page++;
     }
     return aggregated;
@@ -59,7 +59,7 @@ export async function fetchAllWithoutPagination2<T, R>(
 
     aggregated.push(...processedItems);
 
-    hasMore = pagination.current_page < pagination.last_page;
+    hasMore = page < pagination.last_page;
     page++;
   }
 

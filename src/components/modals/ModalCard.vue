@@ -13,9 +13,10 @@
 //   </ModalCard>
 
 import { X } from '@lucide/vue'
-import { computed, onMounted, useTemplateRef } from 'vue'
+import { computed, inject, onMounted, useId, useTemplateRef } from 'vue'
 import UiIconButton from '../ui/UiIconButton.vue'
 import { SharedConfig } from '../../config'
+import { ModalContextKey } from '../../plugins/modals.plugin'
 
 interface Props {
   title: string
@@ -31,6 +32,9 @@ interface Props {
 const props = defineProps<Props>()
 const labels = SharedConfig.get().labels
 const emit = defineEmits<{ close: []; submit: [] }>()
+
+// Назва вікна для читалки: BaseModal посилається на заголовок (`aria-labelledby`).
+const modalId = inject(ModalContextKey, null)?.id ?? useId()
 
 const readOnlyReason = computed(() => props.form ? SharedConfig.get().readOnly?.() ?? null : null)
 
@@ -58,7 +62,7 @@ onMounted(() => requestAnimationFrame(() => root.value?.querySelector<HTMLElemen
   >
     <header class="modal__header">
       <div>
-        <p class="modal__title">{{ title }}</p>
+        <p :id="`${modalId}-title`" class="modal__title">{{ title }}</p>
         <p v-if="subtitle || $slots.subtitle" class="modal__subtitle">
           <slot name="subtitle">{{ subtitle }}</slot>
         </p>

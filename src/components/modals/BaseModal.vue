@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {provide} from "vue";
 import {provideHotkeysContext, useHotkey} from "@tanstack/vue-hotkeys";
+import ModalOverlay from "./ModalOverlay.vue";
 import {IActiveModal, ModalContextKey} from "../../plugins/modals.plugin";
 
 const props = defineProps<{ instance: IActiveModal }>();
@@ -27,15 +28,14 @@ useHotkey('Escape', (event) => {
 
 // Клік по фону НЕ закриває: промах повз картку стирав набрану форму.
 // Закривають хрестиком у самій модалці або Esc (область клавіш вище).
-// Коментарів перед кореневим <div> у шаблоні не пишемо: у dev вони роблять корінь
+// Коментарів перед коренем у шаблоні не пишемо: у dev вони роблять корінь
 // фрагментом, і TransitionGroup прибирає модалку без анімації закриття.
 </script>
 
 <template>
-  <div class="modal-block" :id="instance.id">
+  <ModalOverlay :id="instance.id" :labelledby="`${instance.id}-title`">
     <slot>This should have been content</slot>
-    <!--<ToTopBtn v-if="$refs.modals" :watchElement="$refs.modals"/>-->
-  </div>
+  </ModalOverlay>
 </template>
 
 <style lang="scss">
@@ -43,6 +43,7 @@ useHotkey('Escape', (event) => {
 // екран і скролить свою середину (.modal__body); overflow тут — запас для вікон
 // без неї, звичайне вікно overlay не прокручує.
 .modal-block {
+  outline: none;
   position: fixed;
   inset: 0;
   z-index: 999;

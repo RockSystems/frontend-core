@@ -38,7 +38,7 @@ let fittedFor = ''
 // має стати на останній видимий рядок.
 async function fit(): Promise<void> {
   const all = items()
-  const signature = `${all.length}:${root.value?.clientWidth ?? 0}`
+  const signature = `${root.value?.clientWidth ?? 0}:${all.map(item => item.textContent).join('|')}`
   if (isFitting || signature === fittedFor) return
   isFitting = true
   try {

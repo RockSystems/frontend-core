@@ -14,14 +14,14 @@ export class DateHelper {
      * Дата для отображения: "23.01.2026".
      */
     static format(val?: DateInput, placeholder = '—'): string {
-        return DateHelper.display(val, this.DISPLAY_DATE_FORMAT, placeholder);
+        return DateHelper.display(val, DateHelper.DISPLAY_DATE_FORMAT, placeholder);
     }
 
     /**
      * Дата + время для отображения: "23.01.2026 14:30".
      */
     static formatDateTime(val?: DateInput, placeholder = '—'): string {
-        return DateHelper.display(val, this.DISPLAY_DATE_TIME_FORMAT, placeholder);
+        return DateHelper.display(val, DateHelper.DISPLAY_DATE_TIME_FORMAT, placeholder);
     }
 
     /** Битая дата даёт placeholder, а не "Invalid Date" в интерфейсе. */
@@ -47,15 +47,14 @@ export class DateHelper {
      * Использует локальное время пользователя.
      *
      * @param date - Дата для преобразования.
-     * @returns Строка "2026-01-23".
+     * @returns Строка "2026-01-23"; пустая или битая дата — "".
      */
     static toJSONDate(date: DateInput): string {
-      if (!date) return '';
-      return dayjs(date).format(this.DEFAULT_DATE_FORMAT);
+      return DateHelper.display(date, DateHelper.DEFAULT_DATE_FORMAT, '');
     }
 
     /** Рядок — справжня дата "2026-01-23" (як дає <input type="date">), а не "2026-02-31". */
     static isJSONDate(value: string): boolean {
-      return /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).format(this.DEFAULT_DATE_FORMAT) === value;
+      return /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).format(DateHelper.DEFAULT_DATE_FORMAT) === value;
     }
 }

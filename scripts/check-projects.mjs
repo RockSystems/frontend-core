@@ -18,7 +18,8 @@ const projects = JSON.parse(readFileSync(join(import.meta.dirname, 'projects.jso
 const only = process.argv.slice(2)
 const hide = text => (TOKEN ? text.replaceAll(TOKEN, '***') : text)
 
-// Токен не потрібен нічому, крім клонування, а в проєктах виконуються чужі postinstall-скрипти залежностей.
+// Токен не потрібен нічому, крім клонування: у проєктах виконується чужий код (збірка, тести).
+// З тієї ж причини залежності ставимо з --ignore-scripts.
 const { PROJECTS_READ_TOKEN: _token, ...envWithoutToken } = process.env
 
 function run(command, args, cwd) {
@@ -57,10 +58,10 @@ function checkProject(project, tarball, work) {
   const vite = readFileSync(join(app, 'vite.config.ts'), 'utf8')
   if (!vite.includes('frontendCore(') && !vite.includes("exclude: ['@/_shared']")) problems.push('у vite.config немає frontendCore()')
 
-  const ci = run('npm', ['ci', '--no-audit', '--no-fund'], app)
+  const ci = run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], app)
   if (!ci.ok) return [...problems, `npm ci:\n${tail(ci.output)}`]
 
-  const install = run('npm', ['install', tarball, '--no-save', '--no-audit', '--no-fund'], app)
+  const install = run('npm', ['install', tarball, '--no-save', '--ignore-scripts', '--no-audit', '--no-fund'], app)
   if (!install.ok) return [...problems, `встановлення ядра:\n${tail(install.output)}`]
 
   const types = run('npx', ['vue-tsc', '--noEmit', '-p', project.tsconfig], app)
