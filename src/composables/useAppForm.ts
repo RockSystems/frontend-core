@@ -6,7 +6,7 @@
 // (`FormErrorScope`). Політика тут, а не try/catch у кожній модалці: там закрити
 // вікно на помилці було одним рядком — і так губили введене.
 
-import { nextTick, watch } from 'vue'
+import { getCurrentInstance, nextTick, provide, ref, shallowRef, watch } from 'vue'
 import { useFieldArray } from 'vee-validate'
 import type { z } from 'zod'
 import { AppError } from '../api/errors'
@@ -15,6 +15,7 @@ import type { PathInto } from '../helpers/form.helper'
 import { ActionCancelledError } from '../errors/actionCancelled'
 import { ApiErrorHelper } from '../errors/apiError.helper'
 import { FormErrorScope } from '../errors/formErrorScope'
+import { FormFeedbackKey, type FormFeedbackSlot } from '../errors/formFeedback'
 import { handleApiError } from '../errors/useHandleError'
 import { ServerFieldErrors, valueAtPath } from '../errors/serverFieldErrors'
 
@@ -38,6 +39,20 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
   // перевірка сусіднього поля проганяє схему й інакше стирала б її.
   const serverErrors = new ServerFieldErrors((path) => valueAtPath(form.values, path))
   watch(form.errors, (errors) => serverErrors.restore(errors, form.setFieldError))
+
+  // Кнопка відправки цієї форми показує відмову на собі (див. errors/formFeedback).
+  const feedbackSlot: FormFeedbackSlot = { feedback: shallowRef(null), buttons: ref(0) }
+  if (getCurrentInstance()) provide(FormFeedbackKey, feedbackSlot)
+
+  function showOnButton(error: unknown): boolean {
+    if (feedbackSlot.buttons.value === 0) return false
+    const short = ApiErrorHelper.short(error)
+    if (short === null) return false
+
+    feedbackSlot.feedback.value = { short, full: ApiErrorHelper.message(error), id: (feedbackSlot.feedback.value?.id ?? 0) + 1 }
+
+    return true
+  }
 
   /**
    * Віддати помилку формі — для сабміту, що ловить її сам (повтор, плитки чеків).
@@ -69,7 +84,7 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
           try {
             await fn(values)
           } catch (error) {
-            if (showError(error)) claim(error)
+            if (showError(error) || showOnButton(error)) claim(error)
             else handleApiError(error)
           }
         }),
@@ -82,6 +97,7 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
       if (form.isSubmitting.value) return Promise.resolve()
       // Новий сабміт — відповідь бека нова: старі відмови не тримаємо.
       serverErrors.clear()
+      feedbackSlot.feedback.value = null
       return run(event)
     }
   }
