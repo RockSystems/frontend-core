@@ -4,9 +4,10 @@
 // href або to → посилання (компонент дає проєкт: SharedConfig.link), але на вигляд та сама кнопка: «Скасувати» поруч зі
 // «Зберегти» не має відрізнятись лише тому, що одне з них навігація.
 
-import { Loader2 } from '@lucide/vue'
-import { computed } from 'vue'
+import { CircleAlert, Loader2 } from '@lucide/vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { SharedConfig } from '../../config'
+import { FormFeedbackKey } from '../../errors/formFeedback'
 
 const props = withDefaults(defineProps<{
   // secondary — дефолт (звичайна дія); primary — головна в блоці;
@@ -30,6 +31,31 @@ const props = withDefaults(defineProps<{
 const readOnlyReason = computed(() => props.type === 'submit' ? SharedConfig.get().readOnly?.() ?? null : null)
 const isDisabled = computed(() => props.disabled || props.isLoading || readOnlyReason.value !== null)
 
+// Відмова сабміту на самій кнопці: коротко всередині, повністю — підказкою над нею, поки біжить
+// смуга. Ширина фіксується на момент відмови (росте не більш як на 64px), сусіди не стрибають.
+const feedbackSlot = props.type === 'submit' ? inject(FormFeedbackKey, null) : null
+onMounted(() => { if (feedbackSlot) feedbackSlot.buttons.value++ })
+onBeforeUnmount(() => { if (feedbackSlot) feedbackSlot.buttons.value-- })
+
+const feedback = computed(() => feedbackSlot?.feedback.value ?? null)
+const root = ref<{ $el?: HTMLElement } | HTMLElement | null>(null)
+const lockedWidth = ref<number | null>(null)
+
+watch(feedback, (next, previous) => {
+  if (next === null) { lockedWidth.value = null; return }
+  if (previous !== null) return
+  const el = root.value instanceof HTMLElement ? root.value : root.value?.$el
+  lockedWidth.value = el?.offsetWidth ?? null
+})
+
+const feedbackStyle = computed(() => lockedWidth.value === null
+  ? undefined
+  : { minWidth: `${lockedWidth.value}px`, maxWidth: `${lockedWidth.value + 64}px` })
+
+function clearFeedback(): void {
+  if (feedbackSlot) feedbackSlot.feedback.value = null
+}
+
 const target = computed(() => props.to ?? props.href)
 const link = SharedConfig.get().link
 </script>
@@ -40,11 +66,21 @@ const link = SharedConfig.get().link
   <component
     :is="target ? link.component : 'button'"
     v-bind="target ? { [link.prop]: target } : { type, disabled: isDisabled, title: readOnlyReason ?? undefined }"
+    ref="root"
     class="ui-btn"
-    :class="[`ui-btn--${variant}`, `ui-btn--${size}`]"
+    :class="[`ui-btn--${variant}`, `ui-btn--${size}`, { 'ui-btn--failed': feedback }]"
+    :style="feedbackStyle"
   >
-    <Loader2 v-if="isLoading" :size="15" class="ui-btn__spinner" />
-    <slot />
+    <template v-if="feedback">
+      <CircleAlert :size="15" class="ui-btn__failed-icon" />
+      <span class="ui-btn__failed-text">{{ feedback.short }}</span>
+      <span :key="feedback.id" class="ui-btn__bar" @animationend="clearFeedback" />
+      <span class="ui-btn__bubble" role="alert">{{ feedback.full }}</span>
+    </template>
+    <template v-else>
+      <Loader2 v-if="isLoading" :size="15" class="ui-btn__spinner" />
+      <slot />
+    </template>
   </component>
 </template>
 
@@ -137,6 +173,81 @@ const link = SharedConfig.get().link
   &:disabled { opacity: 0.55; cursor: not-allowed; }
 
   &__spinner { animation: ui-btn-spin 0.9s linear infinite; }
+
+  &--failed {
+    position: relative;
+    overflow: visible;
+    background: color-mix(in srgb, $color-danger 8%, $color-surface);
+    border-color: color-mix(in srgb, $color-danger 35%, transparent);
+    box-shadow: none;
+    color: $color-danger-ink;
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, $color-danger 12%, $color-surface);
+      border-color: color-mix(in srgb, $color-danger 45%, transparent);
+      transform: none;
+    }
+  }
+
+  &__failed-icon { flex: none; }
+
+  &__failed-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__bar {
+    position: absolute;
+    inset-inline: 8px;
+    bottom: 3px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.45;
+    transform-origin: left;
+    animation: ui-btn-countdown 4s linear forwards;
+  }
+
+  &__bubble {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    z-index: 2;
+    width: max-content;
+    max-width: 280px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: $color-text;
+    color: $color-surface;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: normal;
+    text-align: left;
+    pointer-events: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      right: 18px;
+      border: 5px solid transparent;
+      border-top-color: $color-text;
+    }
+  }
+
+  &--failed:hover &__bar { animation-play-state: paused; }
+}
+
+@keyframes ui-btn-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes ui-btn-countdown-still {
+  from { opacity: 0.45; }
+  to { opacity: 0.45; }
 }
 
 @keyframes ui-btn-spin {
@@ -147,5 +258,6 @@ const link = SharedConfig.get().link
 // хто просив прибрати рух, лишаємо статичну іконку.
 @media (prefers-reduced-motion: reduce) {
   .ui-btn__spinner { animation: none; }
+  .ui-btn__bar { animation-name: ui-btn-countdown-still; }
 }
 </style>

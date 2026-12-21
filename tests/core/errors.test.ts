@@ -149,6 +149,29 @@ describe('ApiErrorHelper.applyToForm', () => {
   })
 })
 
+describe('ApiErrorHelper.short', () => {
+  const withShort = (short?: Record<string, string>, submitFailed?: string) => {
+    SharedConfig.configure({
+      notifyError,
+      labels: { submitFailed },
+      errors: { codes: {}, byStatus: {}, serverError: 's', timeout: 't', fallback: 'f', rule: () => 'r', short },
+    } as never)
+  }
+
+  it('is off until the project gives the fallback word', () => {
+    withShort({ FORBIDDEN: 'no rights' })
+    expect(ApiErrorHelper.short(apiError(403, { code: 'FORBIDDEN' }))).toBeNull()
+  })
+
+  it('takes the entry code first, then the category, then the fallback word', () => {
+    withShort({ FORBIDDEN: 'no rights', READ_ONLY: 'view only' }, 'failed')
+    expect(ApiErrorHelper.short(apiError(403, { code: 'FORBIDDEN', errors: [{ code: 'READ_ONLY' }] }))).toBe('view only')
+    expect(ApiErrorHelper.short(apiError(403, { code: 'FORBIDDEN' }))).toBe('no rights')
+    expect(ApiErrorHelper.short(apiError(409, { code: 'CONFLICT' }))).toBe('failed')
+    expect(ApiErrorHelper.short(new AppError(500, 'x'))).toBe('failed')
+  })
+})
+
 describe('handleApiError', () => {
   it('stays silent when the person cancelled', () => {
     handleApiError(new ActionCancelledError())

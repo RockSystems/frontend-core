@@ -80,6 +80,11 @@ export type SharedLabels = {
     holdHint?: string
     /** Значок годинника в полі часу (`TimeInput`): «Обрати час». */
     pickTime?: string
+    /**
+     * Кнопка відправки після відмови, коли для коду немає короткого тексту в `errors.short`:
+     * «Не вийшло». Без нього відмова форми — тостом, як було.
+     */
+    submitFailed?: string
     /** Рядок фільтрів. */
     resetFilters: string
     exportPreparing: string
@@ -143,6 +148,11 @@ export type SharedErrorTexts = {
     fallback: string
     /** Текст запису валідації за його правилом (`meta.rule`). */
     rule: (entry: ApiProblemEntry) => string
+    /**
+     * Коротко для кнопки відправки: код відмови → 1–2 слова («Немає прав», «Лише перегляд»).
+     * Разом із `labels.submitFailed` вмикає відмову на самій кнопці замість тосту.
+     */
+    short?: Record<string, string>
     /** Показувати `detail` людині, коли коду немає: для бека, що ще не на кодах. За замовчуванням ні. */
     showDetail?: boolean
     /** Своє правило «поле бека → поле форми» понад точний збіг, camelCase і `map`. */

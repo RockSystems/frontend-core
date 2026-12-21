@@ -50,6 +50,21 @@ export class ApiErrorHelper {
       ?? (error.status >= 500 ? serverError : fallback)
   }
 
+  /**
+   * Коротко для кнопки відправки: перший код із `errors.short`, інакше `labels.submitFailed`.
+   * `null` — проєкт не дав коротких текстів, показуємо тостом.
+   */
+  static short(error: unknown): string | null {
+    const { short } = texts()
+    const fallback = SharedConfig.get().labels.submitFailed
+    if (fallback === undefined) return null
+    if (!(error instanceof AppError) || error.problem === null || short === undefined) return fallback
+
+    const codes = [...error.problem.errors.map(item => item.code), error.problem.code]
+
+    return codes.map(code => short[code]).find(text => text !== undefined) ?? fallback
+  }
+
   /** Сесія скінчилась: людині є що зробити, увійти знову. */
   static isSessionExpired(error: unknown): boolean {
     return error instanceof AppError && (error.status === 401 || error.status === 419)
