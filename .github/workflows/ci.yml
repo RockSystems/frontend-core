@@ -5,18 +5,23 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# Дії закріплені за комітом, як і в release.yml: тег чужої дії можуть переставити.
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
@@ -34,9 +39,11 @@ jobs:
       - name: Секрету немає
         if: env.PROJECTS_READ_TOKEN == ''
         run: echo "::warning::PROJECTS_READ_TOKEN не заданий, проєкти не перевірено. Локально це npm run check:projects"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         if: env.PROJECTS_READ_TOKEN != ''
-      - uses: actions/setup-node@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         if: env.PROJECTS_READ_TOKEN != ''
         with:
           node-version: '24'

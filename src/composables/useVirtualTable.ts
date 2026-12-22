@@ -23,7 +23,6 @@ const PREFETCH_ROWS = 30
 const OVERSCAN = 8
 /** Запас для першого заміру ширин: з видимими виходить близько 50 рядків. */
 const WARM_OVERSCAN = 40
-/** Вужче колонку руками не стиснути: лишається місце на «…» і межу. */
 
 export function useVirtualTable(options: {
   /** Таблиця; скролиться її батько — область прокрутки UiTableCard. */

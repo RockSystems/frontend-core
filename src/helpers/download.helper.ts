@@ -21,15 +21,22 @@ export class DownloadHelper {
   /**
    * Витягує імʼя файла з заголовка `Content-Disposition`.
    * Спершу `filename*=UTF-8''...` (RFC 5987, не-ASCII), потім звичайний `filename=`.
-   * Не знайшли — null, зовні підставляється свій дефолт.
+   * Не знайшли — null, зовні підставляється свій дефолт. Зіпсоване кодування теж не
+   * помилка: файл уже скачано, і губити його через імʼя не можна.
    */
   static filenameFromDisposition(disposition?: string | null): string | null {
     if (!disposition) return null
 
     const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
-    if (encoded) return decodeURIComponent(encoded[1].trim())
+    if (encoded) {
+      try {
+        return decodeURIComponent(encoded[1].trim())
+      } catch {
+        // Кривий відсоток у назві — беремо звичайний `filename=`.
+      }
+    }
 
-    const plain = /filename="?([^";]+)"?/i.exec(disposition)
-    return plain ? plain[1].trim() : null
+    const plain = /filename=(?:"([^"]+)"|([^;]+))/i.exec(disposition)
+    return (plain?.[1] ?? plain?.[2])?.trim() || null
   }
 }

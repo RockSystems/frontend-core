@@ -5,6 +5,7 @@
 import { useEventListener } from '@vueuse/core'
 import { nextTick, useTemplateRef, watch } from 'vue'
 import ModalCard from '../modals/ModalCard.vue'
+import ModalOverlay from '../modals/ModalOverlay.vue'
 import { TableTextState } from './tableText'
 
 const view = TableTextState.current
@@ -50,12 +51,12 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 
 <template>
   <Transition name="modal-fade">
-    <div v-if="view" class="modal-block">
+    <ModalOverlay v-if="view" :label="view.title">
       <ModalCard class="table-text" :title="view.title" @close="TableTextState.close()">
         <p v-if="view.text !== undefined" class="table-text__text">{{ view.text }}</p>
         <div v-else ref="nodeHost" class="table-text__node" />
       </ModalCard>
-    </div>
+    </ModalOverlay>
   </Transition>
 </template>
 

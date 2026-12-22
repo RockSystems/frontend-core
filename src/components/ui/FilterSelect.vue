@@ -27,7 +27,7 @@ import {
   ComboboxTrigger,
   ComboboxViewport,
 } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useFuzzySearch } from '../../composables/useFuzzySearch'
 import { SharedConfig } from '../../config'
 import type { FilterOption as Option, FilterPage } from './filterSelect.types'
@@ -81,6 +81,8 @@ const isLoadFailed = ref(false)
 // Підписи обраних: обране лишається підписаним, коли пошук його відфільтрував.
 const knownLabels = ref(new Map<T, Option<T>>()) as { value: Map<T, Option<T>> }
 let requestId = 0
+/** Пошук, за яким завантажено (чи вантажиться) список. */
+let loadedQuery = ''
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 const visibleOptions = computed(() => (props.fetchPage ? remoteOptions.value : localOptions.value))
@@ -91,9 +93,14 @@ async function loadPage(reset: boolean): Promise<void> {
   const id = ++requestId
   isLoading.value = true
   isLoadFailed.value = false
-  if (reset) remoteOptions.value = []
+  if (reset) {
+    remoteOptions.value = []
+    // «Повторити» після збою нового пошуку має знову просити першу сторінку, а не наступну за старою.
+    page.value = 0
+    loadedQuery = searchTerm.value.trim()
+  }
   try {
-    const result = await props.fetchPage(searchTerm.value.trim(), next)
+    const result = await props.fetchPage(loadedQuery, next)
     // Відповідь на старіший запит (людина вже друкує далі) — відкидаємо.
     if (id !== requestId) return
     const known = new Set(remoteOptions.value.map(o => o.value))
@@ -117,15 +124,15 @@ watch(searchTerm, () => {
   searchTimer = setTimeout(() => void loadPage(true), SEARCH_DEBOUNCE_MS)
 })
 
-watch(() => props.modelValue, async (values) => {
-  if (!props.fetchById) return
+watch(() => props.modelValue, (values) => {
+  const { fetchById } = props
+  if (!fetchById) return
   for (const value of values) {
     if (knownLabels.value.has(value)) continue
-    const option = await props.fetchById(value).catch((error: unknown) => {
-      SharedConfig.get().reportError?.(error)
-      return null
-    })
-    if (option) knownLabels.value.set(value, option)
+    fetchById(value).then(
+      (option) => { if (option) knownLabels.value.set(value, option) },
+      (error: unknown) => SharedConfig.get().reportError?.(error),
+    )
   }
 }, { immediate: true })
 
@@ -141,10 +148,16 @@ watch(isOpen, (open) => {
   if (open && props.fetchPage && page.value === 0) void loadPage(true)
   if (open) return
   clearTimeout(searchTimer)
-  // Закрили з пошуком — наступне відкриття почне список спочатку.
-  if (props.fetchPage && searchTerm.value.trim()) page.value = 0
+  // Закрили з пошуком — наступне відкриття почне список спочатку, а відповідь, що ще
+  // в дорозі, відкидаємо: інакше під порожнім полем стояли б рядки старого пошуку.
+  if (props.fetchPage && loadedQuery) {
+    requestId++
+    isLoading.value = false
+    page.value = 0
+  }
   searchTerm.value = ''
 })
+onScopeDispose(() => clearTimeout(searchTimer))
 
 // Підпис на кнопці: один обраний — його лейбл, кілька — перший + лічильник.
 // Перелічувати всі підряд немає сенсу: кнопка розтягнеться так само, як чипи.
@@ -208,7 +221,7 @@ function onSelect(value: unknown): void {
           v-if="modelValue.length > 0 && !disabled"
           type="button"
           class="fs__clear"
-          :aria-label="placeholder"
+          :aria-label="`${labels.clear}: ${placeholder}`"
           @click.stop="clear"
         >
           <X :size="12" />

@@ -51,7 +51,9 @@ function onKeydown(event: KeyboardEvent): void {
 
   const current = props.options.findIndex(opt => opt.value === props.modelValue)
   const count = props.options.length
-  const next = edge ?? (current + step! + count) % count
+  // Ще не обрано: вправо — перший, вліво — останній.
+  const from = current === -1 && step === -1 ? 0 : current
+  const next = edge ?? (from + step! + count) % count
 
   emit('update:modelValue', props.options[next].value)
   buttons.value[next]?.focus()

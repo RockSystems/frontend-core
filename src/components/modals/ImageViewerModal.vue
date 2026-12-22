@@ -75,6 +75,8 @@ function onDblClick(event: MouseEvent) {
 
 function onPointerDown(event: PointerEvent) {
   if (!isZoomed.value) return
+  // Захоплений вказівник віддає клік сцені, і хрестик при наближенні не закривав.
+  if (event.target instanceof Element && event.target.closest('button')) return
   isPanning.value = true
   panStart = { x: event.clientX, y: event.clientY, offsetX: offset.value.x, offsetY: offset.value.y }
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)

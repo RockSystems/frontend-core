@@ -117,9 +117,7 @@ export default abstract class BaseApi {
     protected abstract readonly baseUrl: string
 
     protected joinPath(path1: string, path2?: string) {
-        if (!path1) return ''
-        if (!path2) return path1
-        return `${path1}/${path2}`
+        return [path1, path2].filter(Boolean).join('/')
     }
 
     protected get fullBaseUrl() {
