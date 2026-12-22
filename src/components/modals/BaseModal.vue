@@ -2,6 +2,7 @@
 import {provide} from "vue";
 import {provideHotkeysContext, useHotkey} from "@tanstack/vue-hotkeys";
 import ModalOverlay from "./ModalOverlay.vue";
+import {isModalEscape} from "../../helpers/modalEscape.helper";
 import {IActiveModal, ModalContextKey} from "../../plugins/modals.plugin";
 
 const props = defineProps<{ instance: IActiveModal }>();
@@ -21,7 +22,7 @@ const POPPER_SELECTOR = '[data-reka-popper-content-wrapper]'
 useHotkey('Escape', (event) => {
   // Повтори затиснутої клавіші бібліотека аккордам передає (requireReset — на
   // реєстрацію, а в наступної модалки своя): затиснутий Esc закрив би всі підряд.
-  if (event.repeat || event.defaultPrevented || document.querySelector(POPPER_SELECTOR)) return
+  if (!isModalEscape(event) || document.querySelector(POPPER_SELECTOR)) return
   event.preventDefault()
   props.instance.close()
 }, { scope, preventDefault: false, stopPropagation: false })
