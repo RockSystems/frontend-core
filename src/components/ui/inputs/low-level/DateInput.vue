@@ -32,6 +32,7 @@ import {
 } from 'reka-ui'
 import { computed, ref } from 'vue'
 import { SharedConfig } from '../../../../config'
+import { TypedDay } from '../../../../helpers/typedDay.helper'
 import TimeInput from './TimeInput.vue'
 
 const props = defineProps<{
@@ -81,11 +82,63 @@ const value = computed(() => parse(props.modelValue))
 const minValue = computed(() => (props.min ? parse(props.min) : undefined))
 const maxValue = computed(() => (props.max ? parse(props.max) : undefined))
 
+const typedDay = new TypedDay()
+/** Поверх лютого reka після «3» іде на місяць: повернули фокус на день, чекаємо другу цифру. */
+let isDayHeld = false
+
+const DIGIT_RE = /^\d$/
+const segmentSelector = (part: 'day' | 'month') => `[data-reka-date-field-segment="${part}"]`
+
+function daySegment(event: Event): HTMLElement | null {
+  return (event.target as HTMLElement).closest<HTMLElement>(segmentSelector('day'))
+}
+
+function focusMonth(): void {
+  root.value?.querySelector<HTMLElement>(segmentSelector('month'))?.focus()
+}
+
+/** До reka (capture): набраний день уже відомий, коли вона віддасть дату. */
+function onDayKey(event: KeyboardEvent): void {
+  const segment = daySegment(event)
+  if (!segment) return
+  if (DIGIT_RE.test(event.key)) {
+    typedDay.digit(event.key)
+    // 30 і 31 поверх лютого reka не складе: першу «3» вона вже забула, а «0» стерло б день.
+    if (isDayHeld && typedDay.isMonthEnd) {
+      event.preventDefault()
+      event.stopPropagation()
+      onUpdate(value.value)
+      focusMonth()
+    }
+  } else if (event.key === 'Backspace') typedDay.backspace(segment.textContent ?? '')
+  else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') typedDay.reset()
+}
+
+/** Після reka: тримаємо фокус на дні, доки його не набрано повністю. */
+function onDayKeyDone(event: KeyboardEvent): void {
+  const segment = daySegment(event)
+  if (!segment || props.readonly || props.disabled) return
+  const isDigit = DIGIT_RE.test(event.key)
+  if (isDigit && typedDay.isUnfinished && document.activeElement !== segment) {
+    isDayHeld = true
+    segment.focus()
+    return
+  }
+  const wasHeld = isDayHeld
+  isDayHeld = false
+  if (wasHeld && isDigit) focusMonth()
+}
+
+function onFocusIn(event: FocusEvent): void {
+  if (!daySegment(event)) isDayHeld = false
+  else if (!isDayHeld) typedDay.reset()
+}
+
 function onUpdate(next: DateValue | undefined): void {
   // Рік ще набирають («2», «20», «202»): reka вже вважає дату повною (рік 0002). Такої дати
   // формі не віддаємо — інакше перевірка блимала б на кожній цифрі.
   if (next && next.year < 1000) return
-  const text = next ? serialize(next) : ''
+  const text = next ? serialize(typedDay.apply(next)) : ''
   // Та сама хвилина — не зміна: інакше секунди збереженого часу стерлись би самі.
   const current = value.value ? serialize(value.value) : ''
   if (text === current) return
@@ -104,11 +157,13 @@ const isOpen = ref(false)
 function onFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget as Node | null
   if (isOpen.value || (next && root.value?.contains(next))) return
+  typedDay.reset()
   emit('blur')
 }
 
 function onOpen(open: boolean): void {
   isOpen.value = open
+  typedDay.reset()
   if (!open) emit('blur')
 }
 
@@ -141,7 +196,7 @@ const emptyPlaceholder = computed<DateValue>(() => {
 </script>
 
 <template>
-  <span ref="root" class="ui-date" @focusout="onFocusOut">
+  <span ref="root" class="ui-date" @keydown.capture="onDayKey" @keydown="onDayKeyDone" @focusin="onFocusIn" @focusout="onFocusOut">
     <DatePickerRoot
       :id="id"
       :model-value="value ?? null"
