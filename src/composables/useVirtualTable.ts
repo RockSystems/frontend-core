@@ -10,7 +10,13 @@ import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useTableWidths } from './useTableWidths'
 /** Те, що потрібно від стора нескінченного списку. */
 export interface InfiniteListStore {
-  data: { isLoading: boolean; loadMore(): void; setShown(isShown: boolean): void }
+  data: {
+    isLoading: boolean
+    /** Вибірку перечитують: на екрані поки що старі рядки. */
+    isRefreshing?: boolean
+    loadMore(): void
+    setShown(isShown: boolean): void
+  }
   /** Параметри вибірки: інші — прокрутка на початок. */
   params: unknown
 }
@@ -83,7 +89,11 @@ export function useVirtualTable(options: {
   })
 
   // Інша вибірка (фільтр, пошук, сортування) — з першого рядка, а не з місця в старій.
-  watch(() => list.params, () => virtualizer.value.scrollToOffset(0), { deep: true })
+  let isNewSelection = false
+  watch(() => list.params, () => {
+    isNewSelection = true
+    virtualizer.value.scrollToOffset(0)
+  }, { deep: true })
 
   // Ширини колонок — спільне правило всіх таблиць (useTableWidths). Віртуальній
   // міряти лише тоді, коли запас рядків уже намальований: інакше замір пішов би по видимих.
@@ -92,10 +102,15 @@ export function useVirtualTable(options: {
     rows: options.rows,
     widthsKey: options.widthsKey,
     sampleSize: WARM_OVERSCAN,
-    isLoading: () => list.data.isLoading,
-    isReady: () => !isWidthsWarm.value && drawnRows() >= items.value.length,
+    isLoading: () => list.data.isRefreshing ?? false,
+    // Нову вибірку міряємо лише з початку: відповідь із кешу приходить раніше, ніж
+    // прокрутка туди доїде, і без перших рядків замір був би порожній.
+    isReady: () => !isWidthsWarm.value && (!isNewSelection || !items.value[0]?.index) && drawnRows() >= items.value.length,
   })
-  watch(isMeasured, (measured) => { isWidthsWarm.value = measured }, { immediate: true })
+  watch(isMeasured, (measured) => {
+    isWidthsWarm.value = measured
+    if (measured) isNewSelection = false
+  }, { immediate: true })
 
   /** Намальовані рядки: `data-index` — на рядку чи на його tbody (рядок із розкриттям — свій tbody). */
   function drawnRows(): number {

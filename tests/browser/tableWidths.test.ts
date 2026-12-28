@@ -236,6 +236,31 @@ describe('віртуальна таблиця', () => {
     expectSame(stand.widths(), expected)
   })
 
+  it('інша вибірка з кешу, коли прокрутили вниз: ширини за її першими рядками', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(200) })
+    stand.scroll().scrollTop = 4000
+    await stand.settle()
+
+    stand.state.sorting = [{ id: 'sum', desc: true }]
+    stand.state.rows = trips(200, { prefix: 'big', scale: 1_000_000 })
+    await stand.settle()
+
+    expect(stand.scroll().scrollTop).toBe(0)
+    expect(stand.cutValues()).toEqual([])
+  })
+
+  it('правка рядка, коли прокрутили вниз, колонок не рухає', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(100).map((row, index) => (index > 60 ? { ...row, sum: '1 000 000 000 000,00 ₴' } : row)) })
+    const before = stand.widths()
+    stand.scroll().scrollTop = 2600
+    await stand.settle()
+
+    stand.state.rows = stand.state.rows.map((row, index) => (index === 3 ? { ...row, status: 'Скасовано' } : row))
+    await stand.settle()
+
+    expectSame(stand.widths(), before)
+  })
+
   it('після заміру малює лише видимі рядки з невеликим запасом', async () => {
     stand = await mountTable({ isVirtual: true, rows: trips(200) })
     expect(stand.drawn()).toBeLessThan(35)

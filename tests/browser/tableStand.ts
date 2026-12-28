@@ -137,7 +137,7 @@ export async function mountTable(options: {
       ? useVirtualTable({
           table: tableEl,
           rows,
-          list: { data: { get isLoading() { return state.isFetching }, loadMore() {}, setShown() {} }, get params() { return state.sorting } },
+          list: { data: { get isLoading() { return state.isFetching }, get isRefreshing() { return state.isFetching }, loadMore() {}, setShown() {} }, get params() { return state.sorting } },
           estimateSize: 36,
           widthsKey: options.widthsKey,
         })

@@ -40,7 +40,7 @@ export function useTableWidths(options: {
   isReady?: () => boolean
   /** По скількох перших рядках міряємо (віртуальна малює не всі). Без нього — по всіх. */
   sampleSize?: number
-  /** Чи ще йде запит: на екрані поки що старі рядки. */
+  /** Чи перечитують вибірку: на екрані поки що старі рядки. */
   isLoading?: () => boolean
 }) {
   const scrollEl = computed(() => options.table.value?.parentElement ?? null)
@@ -196,7 +196,7 @@ export function useTableWidths(options: {
     refresh()
   }
   const observer = useMutationObserver(options.table, refreshIfNeeded, { childList: true, characterData: true, subtree: true })
-  watch([options.table, options.rows, isMeasured], () => refreshIfNeeded(), { flush: 'post', immediate: true })
+  watch([options.table, options.rows, isMeasured], () => refreshIfNeeded(), { flush: 'post' })
 
   // Картка стала іншої ширини (вікно, масштаб сторінки, бічне меню) чи її показали. Не в
   // самому спостерігачі, а в наступному кадрі: запис ширини посеред нього — помилка
