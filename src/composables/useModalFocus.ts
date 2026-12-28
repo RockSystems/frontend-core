@@ -19,14 +19,30 @@ const FOCUSABLE = [
   '[tabindex]',
 ].map(selector => `${selector}:not([tabindex="-1"])`).join(',')
 
+/** Звідки відкрили вікно. Питання «закрити без збереження?» зникає разом із формою, і його кнопка вже нікуди. */
+const openers = new WeakMap<Element, HTMLElement | null>()
+const closed = new WeakSet<Element>()
+
+/** Найближчий елемент, що лишається на сторінці: кнопка в закритому вікні → кнопка, що відкрила те вікно. */
+function returnTarget(opener: HTMLElement | null): HTMLElement | null {
+  const modal = opener?.closest(MODAL)
+  return modal && closed.has(modal) ? returnTarget(openers.get(modal) ?? null) : opener
+}
+
 /** `root` — `.modal-block` з `tabindex="-1"`: на ньому фокус, коли у вікні нема поля з `autofocus`. */
 export function useModalFocus(root: Readonly<Ref<HTMLElement | null>>): void {
   let opener: HTMLElement | null = null
 
   const isTop = (): boolean => root.value !== null && [...document.querySelectorAll(MODAL)].at(-1) === root.value
 
+  const modalBelow = (): HTMLElement | null =>
+    [...document.querySelectorAll<HTMLElement>(MODAL)].filter(el => el !== root.value && !closed.has(el)).at(-1) ?? null
+
   onMounted(() => {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const active = document.activeElement
+    // Під час запиту кнопка «Зберегти» вимкнена, фокусу ніде нема: відкрили з вікна, що під цим.
+    opener = active instanceof HTMLElement && active !== document.body ? active : modalBelow()
+    if (root.value) openers.set(root.value, opener)
     // Після ModalCard: той у цьому ж кадрі ставить фокус на поле з `autofocus`.
     requestAnimationFrame(() => {
       if (isTop() && !root.value?.contains(document.activeElement)) root.value?.focus({ preventScroll: true })
@@ -34,10 +50,12 @@ export function useModalFocus(root: Readonly<Ref<HTMLElement | null>>): void {
   })
 
   onBeforeUnmount(() => {
+    if (root.value) closed.add(root.value)
     const active = document.activeElement
     // Фокус уже деінде (відкрили наступне вікно, пішли на іншу сторінку) — не відбираємо.
     if (active && active !== document.body && !root.value?.contains(active)) return
-    if (opener?.isConnected) opener.focus({ preventScroll: true })
+    const target = returnTarget(opener)
+    if (target?.isConnected) target.focus({ preventScroll: true })
   })
 
   useEventListener(() => globalThis.document, 'keydown', (event: KeyboardEvent) => {
