@@ -597,6 +597,20 @@ describe('ширини, підтягнуті руками', () => {
 })
 
 describe('кнопка «скинути ширину»', () => {
+  it('не накриває межу останньої колонки', async () => {
+    stand = await mountTable({ widthsKey: 'cap-edge' })
+    await drag('driver', 20)
+    await drag('route', -20)
+
+    const cap = document.querySelector<HTMLElement>('.ui-table-card__cap')!
+    // Так плашка поводиться, коли курсор над шапкою.
+    cap.style.pointerEvents = 'auto'
+    const head = stand.table().tHead!.getBoundingClientRect()
+    const at = (x: number) => document.elementFromPoint(x, head.top + 12)
+    expect(at(head.right - 3)?.className).toBe('t__resize')
+    expect(at(head.right - 24)?.closest('.ui-table-card__cap')).toBe(cap)
+  })
+
   it('повертає всі колонки, і внизу списку теж', async () => {
     const rows = trips(200).map((row, index) => (index > 100 ? { ...row, sum: '1 000 000 000 000,00 ₴' } : row))
     stand = await mountTable({ isVirtual: true, rows, widthsKey: 'cap' })

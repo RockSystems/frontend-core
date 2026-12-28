@@ -242,8 +242,9 @@ onUpdated(trackTable)
   &__corner &__cap {
     position: absolute;
     top: 0;
-    right: 0;
-    width: 40px;
+    // Не до самого краю: там межа останньої колонки, і плашка не давала б її тягнути.
+    right: 8px;
+    width: 36px;
     height: var(--t-head-h, 36px);
     padding-left: 12px;
     border-bottom: 1px solid $color-border;
