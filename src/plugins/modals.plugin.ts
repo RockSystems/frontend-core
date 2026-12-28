@@ -22,6 +22,10 @@ export interface IActiveModal<TName = any, TRes = any, TProps = any> {
   closeBlockers: Set<() => boolean>;
   /** Що віддати в `wait`, коли вікно закрили без `resolve` (`setCloseResult`). */
   closeResult: (() => TRes | undefined) | null;
+  /** Питання, відкриті цим вікном (`confirmDiscard`, `useConfirm`): закриваються разом із ним, відповідь — `undefined`. */
+  questions: IActiveModal[];
+  /** Просто зараз питає «закрити без збереження?». */
+  readonly isAsking: boolean;
 }
 
 export interface DirtyGuardOptions {
@@ -57,6 +61,8 @@ export class ModalsHelper {
    * @param options.confirmDiscard — чи можна закрити вікно з незбереженим
    *   введеним (текст питання — справа проєкту). Без нього закривається одразу.
    *   Може повертати Promise — щоб питати власною модалкою, а не window.confirm.
+   *   Таку модалку відкривати одразу, до першого `await`: за цим сервіс знає, чиє
+   *   це питання, і прибирає його разом із вікном (збереглось, поки питали).
    */
   static createService<R extends ModalRegistryShape<R>>(
     registry: R,
@@ -70,6 +76,9 @@ export class ModalsHelper {
       stack.value = stack.value.filter(m => m.uid !== uid);
     }
 
+    // Питання вікна, яке просто зараз питає «закрити без збереження?»: відкрите в цю мить — серед них.
+    let asking: IActiveModal[] | null = null;
+
     class ModalContext<K extends keyof R> implements IActiveModal<K, ExtractModalResult<R[K]>, ExtractComponentPublicProps<R[K]>> {
       isSubmitting = ref(false);
 
@@ -79,6 +88,10 @@ export class ModalsHelper {
         public component: Component,
         public props: ExtractComponentPublicProps<R[K]>,
       ) {
+      }
+
+      get isAsking() {
+        return this.pendingAnswer !== null;
       }
 
       get id() {
@@ -91,6 +104,8 @@ export class ModalsHelper {
       dirtyOptions = new WeakMap<() => boolean, DirtyGuardOptions>();
       closeBlockers = new Set<() => boolean>();
       closeResult: (() => any) | null = null;
+      questions: IActiveModal[] = [];
+      private pendingAnswer: Promise<void> | null = null;
 
       // Результат — це вже збережене, тож питати «закрити без збереження?» нема про що.
       resolve(value: any) {
@@ -100,7 +115,10 @@ export class ModalsHelper {
       // Без `undefined` у `wait` той, хто чекає відповіді (підтвердження дубля
       // посеред сабміту), висів би вічно, а його форма — з вічним спінером.
       close(): void | Promise<void> {
-        if ([...this.closeBlockers].some(isBlocked => isBlocked())) return;
+        // Уже закрите (зникає з анімацією) чи вже питаємо — другого питання не треба.
+        if (!this.onResolve) return;
+        if (this.pendingAnswer) return this.pendingAnswer;
+        if (this.isBlocked()) return;
 
         // Питаємо про найважливіше незбережене: його текст точніший за загальний.
         const dirty = [...this.dirtyChecks]
@@ -110,23 +128,46 @@ export class ModalsHelper {
 
         if (!dirty.length) return this.settle(this.closeResult?.());
 
-        const answer = confirmDiscard(dirty[0].message);
+        const answer = this.ask(dirty[0].message);
         // Синхронна відповідь (window.confirm) лишається синхронною — як і було.
         if (typeof answer === 'boolean') {
           if (answer) this.settle(this.closeResult?.());
           return;
         }
-        return answer.then(ok => {
-          if (ok) this.settle(this.closeResult?.());
-        });
+        this.pendingAnswer = answer
+          // Поки питали, могло початись те, що закривати не можна.
+          .then(ok => {
+            if (ok && !this.isBlocked()) this.settle(this.closeResult?.());
+          })
+          .finally(() => {
+            this.pendingAnswer = null;
+          });
+        return this.pendingAnswer;
+      }
+
+      private isBlocked(): boolean {
+        return [...this.closeBlockers].some(isBlocked => isBlocked());
+      }
+
+      private ask(message?: string): boolean | Promise<boolean> {
+        const previous = asking;
+        asking = this.questions;
+        try {
+          return confirmDiscard(message);
+        } finally {
+          asking = previous;
+        }
       }
 
       private settle(value: any) {
         const onResolve = this.onResolve;
+        if (!onResolve) return;
 
         this.onResolve = null;
-        onResolve?.(value);
+        onResolve(value);
         _close(this.uid);
+        // Форма збереглась, поки висіло питання: лишившись, воно питало б про вже збережене.
+        for (const question of this.questions) question.resolve(undefined);
       }
     }
 
@@ -160,6 +201,8 @@ export class ModalsHelper {
         markRaw(registry[name] as Component),
         (props ?? {}) as ExtractComponentPublicProps<R[K]>,
       );
+
+      asking?.push(newModal);
 
       return {
         modal: newModal,

@@ -1,9 +1,13 @@
 import {toTypedSchema} from "@vee-validate/zod";
 import {FormOptions, useForm} from 'vee-validate';
-import {computed} from 'vue';
+import {computed, watch} from 'vue';
+import {SharedConfig} from "../config";
 import {z} from 'zod';
 import {FormHelper, PathInto} from "../helpers/form.helper";
-import {useModalDirtyGuard} from "../plugins/modals.plugin";
+import {useModalCloseBlocker, useModalDirtyGuard} from "../plugins/modals.plugin";
+
+/** Скільки чекаємо відповіді, не даючи закрити вікно. Звичайне збереження швидше, а завислий сервер не має людину замикати. */
+const SAVING_LOCK_MS = 5000;
 
 interface IExtendValidation<T extends z.ZodTypeAny> {
     (schema: T, fNames: PathInto<T>): z.ZodTypeAny;
@@ -43,6 +47,14 @@ export function useMyForm<T extends z.ZodTypeAny>(schema: T, config: UseMyFormCo
     // Набране, але не збережене: закриття модалки спершу перепитає. Після
     // успіху модалку закриває resolve(), повз цю перевірку.
     useModalDirtyGuard(() => meta.value.dirty);
+
+    // Поки йде запит, вікно не закрити: питання «закрити без збереження?» було б
+    // неправдою, дані вже летять. Збереглось — вікно закриє resolve(), ні — лишиться
+    // з набраним. Відповіді довго немає — закрити можна, але з питанням: дані могли й зберегтись.
+    let savingSince = 0;
+    watch(isSubmitting, isSaving => { savingSince = isSaving ? Date.now() : 0 }, {flush: 'sync'});
+    useModalCloseBlocker(() => isSubmitting.value && Date.now() - savingSince < SAVING_LOCK_MS);
+    useModalDirtyGuard(() => isSubmitting.value, {message: SharedConfig.get().labels.closeWhileSaving, priority: 1});
 
     return {
         ...formContext,

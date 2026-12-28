@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import BaseModal from "./BaseModal.vue";
 import TableTextDialog from "../tables/TableTextDialog.vue";
+import {useModalDismiss} from "../../composables/useModalDismiss";
 import {UntypedModalService} from "../../plugins/modals.plugin";
 
-defineProps<{ service: UntypedModalService }>();
+const props = defineProps<{ service: UntypedModalService }>();
+
+useModalDismiss(props.service);
 </script>
 
 <template>

@@ -69,7 +69,7 @@ plugins: [frontendCore(), /* ... */],
 
 ## Пресет «Мʼякий» і дизайн-система
 
-Готовий вигляд — один рядок у точці входу після `table.scss`: `import '@/_shared/styles/presets/soft.scss'`. Пресет задає ручки `--ui-*` (нижче) і пастелі `--ui-pastel-*`, світлу й темну (`data-theme="dark"` на `<html>`). Як будувати екрани з блоків кіта — [docs/design-system.md](docs/design-system.md). Без пресета вигляд колишній.
+Готовий вигляд — один рядок у точці входу після `table.scss`: `import '@/_shared/styles/presets/soft.scss'`. Пресет задає ручки `--ui-*` (нижче) і пастелі `--ui-pastel-*`, світлу й темну (`data-theme="dark"` на `<html>`). Як будувати екрани з блоків кіта — [docs/design-system.md](docs/design-system.md). Коли й чим закриваються вікна — [docs/modals.md](docs/modals.md). Без пресета вигляд колишній.
 
 Блоки кіта для мʼякого вигляду: `UiCard` (`variant`: звичайна, `raised`, `inset`), `UiSettingCard` (значення + підпис + дії), `UiKpiGrid`, `UiTableCard`, `FiltersBar`, `UiSegmented`, `UiBadge`, `ModalCard`, `DateRangeField`, `UiToaster` (тости зі стабільною стопкою).
 

@@ -1,34 +1,18 @@
 <script setup lang="ts">
 import {provide} from "vue";
-import {provideHotkeysContext, useHotkey} from "@tanstack/vue-hotkeys";
+import {provideHotkeysContext} from "@tanstack/vue-hotkeys";
 import ModalOverlay from "./ModalOverlay.vue";
-import {isModalEscape} from "../../helpers/modalEscape.helper";
 import {IActiveModal, ModalContextKey} from "../../plugins/modals.plugin";
 
 const props = defineProps<{ instance: IActiveModal }>();
 provide(ModalContextKey, props.instance)
 
-// Своя область клавіш на кожну модалку: з однаковою клавішею спрацьовує
-// найпізніше відкрита, тож Esc закриває лише верхню, а useHotkey всередині
-// модалки перекриває глобальну — до закриття. Свою ж область inject не бачить,
-// тому Esc отримує її явно.
-const scope = props.instance.uid
-provideHotkeysContext({ scope })
+// Своя область клавіш на кожну модалку: useHotkey всередині неї перекриває глобальну — до закриття.
+provideHotkeysContext({ scope: props.instance.uid })
 
-// Відкритий reka-поповер (дропдаун) сам закривається по Esc на window — модалка
-// під ним лишається. Тому й без stopPropagation: інакше Esc до поповера не дійде.
-const POPPER_SELECTOR = '[data-reka-popper-content-wrapper]'
-
-useHotkey('Escape', (event) => {
-  // Повтори затиснутої клавіші бібліотека аккордам передає (requireReset — на
-  // реєстрацію, а в наступної модалки своя): затиснутий Esc закрив би всі підряд.
-  if (!isModalEscape(event) || document.querySelector(POPPER_SELECTOR)) return
-  event.preventDefault()
-  props.instance.close()
-}, { scope, preventDefault: false, stopPropagation: false })
-
+// Esc і «Назад» тут не обробляються: це робить одне місце на всі вікна, useModalDismiss.
 // Клік по фону НЕ закриває: промах повз картку стирав набрану форму.
-// Закривають хрестиком у самій модалці або Esc (область клавіш вище).
+// Закривають хрестиком у самій модалці або Esc.
 // Коментарів перед коренем у шаблоні не пишемо: у dev вони роблять корінь
 // фрагментом, і TransitionGroup прибирає модалку без анімації закриття.
 </script>
