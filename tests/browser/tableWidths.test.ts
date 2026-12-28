@@ -3,6 +3,7 @@ import { createColumnHelper } from '@tanstack/vue-table'
 import { createApp, h, ref } from 'vue'
 import MultiSortHeader from '../../src/components/tables/MultiSortHeader.vue'
 import TableChips from '../../src/components/tables/TableChips.vue'
+import { ColumnRuler } from '../../src/components/tables/columnRuler'
 import { columnTitleOf } from '../../src/components/tables/tableText'
 import { TableViewState } from '../../src/components/tables/tableView'
 import UiCard from '../../src/components/ui/UiCard.vue'
@@ -661,6 +662,28 @@ describe('вид таблиці', () => {
     TableViewState.set('wide')
     await stand.settle()
     expectSame(stand.widths(), wide)
+  })
+})
+
+describe('колонки на частку пікселя ширші за картку', () => {
+  it.each(['Поточне авто', 'Поточне авто водія', 'Авто', 'Поточний причіп'])('останній заголовок цілий, прокрутки вбік немає: %s', async (last) => {
+    const columns = [
+      ch.accessor('driver', { header: 'Водій' }),
+      ch.accessor('sum', { header: 'Сума' }),
+      ch.accessor(() => '', { id: 'car', header: last }),
+    ]
+    stand = await mountTable({ columns, width: 300, isVirtual: true })
+    const need = total(ColumnRuler.measure(stand.table(), ColumnRuler.header(stand.table())!).map(column => column.natural))
+    const bar = stand.scroll().offsetWidth - stand.scroll().clientWidth || 10
+    // Рамка картки — по пікселю з боків.
+    await stand.setCardWidth(Math.floor(need) + bar + 2)
+
+    const cell = stand.table().tHead!.rows[0].cells[3]
+    const label = cell.firstElementChild!.getBoundingClientRect()
+    const style = getComputedStyle(cell)
+    const room = cell.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    expect(room, `${need}`).toBeGreaterThan(label.width - 0.05)
+    expect(stand.scroll().scrollWidth).toBe(stand.scroll().clientWidth)
   })
 })
 

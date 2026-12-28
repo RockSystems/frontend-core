@@ -240,6 +240,8 @@ export function useTableWidths(options: {
   })
 
   let isFilling = false
+  /** На скільки (менше пікселя) колонки ширші за картку, яку заповнюють. */
+  let excess = 0
 
   // Своя ширина міняє лише свою колонку: автоматичні ширини решти від неї не залежать.
   // Тому після перетягування, зміни періоду й перезавантаження таблиця та сама.
@@ -248,11 +250,15 @@ export function useTableWidths(options: {
     const widths = ColumnPlan.widths(columns, available)
       .map((width, index) => savedWidths.value[columns[index].key] ?? width)
     const sum = widths.reduce((total, width) => total + width, 0)
-    // Ширша за картку прокручується вбік, і місце під смугу їй ні до чого.
-    const tail = sum <= available + 1 ? free : 0
     // Таблиця рівно в картку: останню колонку дотягує сам браузер. Тоді, коли смуга
     // зʼявляється чи вікно вужчає, немає й кадру з прокруткою вбік.
     isFilling = canFill && Math.abs(sum - available) < 1
+    // Дробові ширини значень бувають на частку пікселя ширші за цілу картку. Прокрутка вбік
+    // заради неї ні до чого, а з останньої колонки її не забираємо: заголовок втратив би
+    // літеру під «…». Віддає її відступ.
+    excess = isFilling ? Math.max(sum - available, 0) : 0
+    // Ширша за картку прокручується вбік, і місце під смугу їй ні до чого.
+    const tail = sum <= available + 1 ? free - excess : 0
 
     // Дробні, як є: округлені вгору в сумі виходили ширші за картку на кілька
     // пікселів, і прокрутка вбік зʼявлялась навіть там, де все вміщалось.
@@ -305,7 +311,7 @@ export function useTableWidths(options: {
   useResizeObserver(scrollEl, () => {
     // Смуга прокрутки зʼявилась чи зникла — її місце міняємо одразу, до того як кадр намальовано.
     const table = options.table.value
-    if (table && isFilling && isShown(table)) table.style.setProperty('--t-tail', `${space().tail}px`)
+    if (table && isFilling && isShown(table)) table.style.setProperty('--t-tail', `${space().tail - excess}px`)
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => refresh())
   })
