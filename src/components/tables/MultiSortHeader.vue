@@ -24,7 +24,6 @@ const props = defineProps<{
    * інваріантна за T, а кличуть шапку з `h(MultiSortHeader, { table })`, де
    * вивести T нізвідки — і `Table<DriverStatRow>` не сходився з `Table<unknown>`.
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   table: Table<any>
   parts: ReadonlyArray<MultiSortPart>
   /** Клік додає ключ у стек, а не замінює його. Він же вмикає номери. */
@@ -62,13 +61,12 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
           @click.stop="item.column.toggleSorting(undefined, isMultiSort)"
         >
           {{ item.label }}
-          <span v-if="item.column.getIsSorted()">
-            {{ item.column.getIsSorted() === 'asc' ? '↑' : '↓' }}
+          <!-- Місце під стрілку й номер є завжди: інакше сортування розширювало б колонку. -->
+          <span class="multi-sort-th__mark">
+            <template v-if="item.column.getIsSorted()">
+              {{ item.column.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown" class="multi-sort-th__prio">{{ item.column.getSortIndex() + 1 }}</sup>
+            </template>
           </span>
-          <sup
-            v-if="item.column.getIsSorted() && isPrioShown"
-            class="multi-sort-th__prio"
-          >{{ item.column.getSortIndex() + 1 }}</sup>
         </button>
       </template>
     </span>
@@ -76,6 +74,9 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
 </template>
 
 <style scoped lang="scss">
+// Обраний підпис жирний: міряємо одразу таким, щоб сортування не розширювало колонку.
+.t--measuring .multi-sort-th__btn { font-weight: 600; }
+
 .multi-sort-th {
   &__parts {
     display: block;
@@ -117,8 +118,20 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
     }
   }
 
+  // Стрілка нижчим рядком шапки стоїть між підписами, тож у відступ її не сховати, як у
+  // звичайного заголовка: тримаємо вузьке місце, а номер звисає над роздільником.
+  &__mark {
+    position: relative;
+    display: inline-block;
+    width: 7px;
+    text-align: left;
+    white-space: nowrap;
+  }
+
   &__prio {
-    margin-left: 1px;
+    position: absolute;
+    left: 100%;
+    margin-left: -1px;
     font-size: 9px;
     font-variant-numeric: tabular-nums;
   }

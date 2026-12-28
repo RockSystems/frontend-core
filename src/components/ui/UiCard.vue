@@ -123,6 +123,9 @@ withDefaults(defineProps<{
     gap: 12px;
     min-width: 0;
 
+    // Таблиця просто в картці ширша за неї — прокручується всередині, а не вилазить за край.
+    &:has(> .t) { overflow-x: auto; }
+
     &--flush { gap: 0; }
   }
 

@@ -13,7 +13,7 @@
   border-collapse: separate;
   border-spacing: 0;
 
-  tfoot {
+  > tfoot {
     position: sticky;
     bottom: 0;
     z-index: 2;
@@ -39,7 +39,9 @@
     &--toggle { width: 32px; padding: 0; }
     &--sortable { cursor: pointer; user-select: none; }
   }
-  &__sort { margin-left: 4px; color: $color-accent; }
+  // Стрілка сортування — у відступі заголовка, місця в рядку не займає: інакше кожне
+  // сортування розширювало б свою колонку й зсувало решту.
+  &__sort { position: absolute; margin-left: 2px; color: $color-accent; }
 
   &__row {
     position: relative;
@@ -128,13 +130,21 @@
   }
 }
 
+// Розкритий рядок ширин колонок не задає ніколи, навіть поки таблиця без своїх ширин:
+// скільки б не займав його вміст, для таблиці він нульовий.
+.t__details { contain: inline-size; }
+
+// Таблиця всередині нього шапкою й підсумками до краю чужої картки не липне.
+.t__details .t > thead > tr > .t__th,
+.t__details .t > tfoot { position: static; }
+
 // Комірки в один рядок: таблиця не рве «Forte K» чи номер навпіл, коли
 // колонки не влазять, — зайве йде в горизонтальний скрол картки.
 //
 // Без min-width: max-content. Для комірки з перенесенням усередині (акаунти,
 // бейджі на flex-wrap) max-content рахується так, ніби все стоїть в один рядок,
 // і колонка роздувалась на ширину, якої на екрані немає.
-.t--nowrap {
+.t--nowrap > * > tr > {
   .t__td { white-space: nowrap; }
 
   // Розкритий рядок — свій вміст зі своєю версткою, перенос там потрібен.
@@ -236,59 +246,76 @@
   }
 }
 
-// Замір ширин (useVirtualTable, мить перед заморозкою): усе в один рядок, як і
-// показуватиметься, і таблиця на всю ширину вмісту — колонки беруть природну ширину.
-.t--measuring {
-  table-layout: auto;
-  width: max-content !important;
+// Нижче — стилі самої таблиці з ширинами: `> * > tr >`, а не будь-яка комірка всередині.
+// У розкритому рядку буває своя таблиця, і чужі правила (один рядок, «…», межі колонок)
+// діяли й на неї.
 
-  .t__td,
-  .t__th { white-space: nowrap; }
+// Невидима копія для заміру ширин (columnRuler): кожна комірка — сама по собі, шириною у свій
+// вміст в один рядок. Не таблицею: її розкладка ділить ширину між колонками за своїми
+// правилами, і відсотки в одній комірці розпирали всі.
+.t--measuring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+
+  > * > tr > * {
+    position: static;
+    display: block;
+    width: max-content !important;
+    white-space: nowrap;
+  }
+
+  > * > tr > .t__th--toggle,
+  > * > tr > .t__td--toggle { min-width: 32px; }
 
   // Плашки (TableChips) показуються рядками, тож колонці досить найширшої плашки, а
   // не всіх в один рядок: інакше один водій із десятьма парками розпирав колонку.
   .t-chips { width: min-content; }
+
+  // Обраний підпис сортування жирний: міряємо одразу таким, щоб сортування не розширювало колонку.
+  .t__th-sub { font-weight: 600; }
 }
 
-// Ширини заморожені (useVirtualTable): колонки не рухаються при прокрутці, довше за
+// Ширини заморожені (useTableWidths): колонки не рухаються при прокрутці, довше за
 // ширину обрізається трьома крапками, повний текст — у підказці й у вікні по кліку.
 .t--frozen {
   table-layout: fixed;
 
-  .t__td { white-space: nowrap; }
+  > * > tr > .t__td { white-space: nowrap; }
 
   // Розкритий рядок — свій вміст зі своєю версткою, перенос там потрібен.
   // Текстова колонка з переносом (meta.wrap): до трьох рядків, далі «…».
-  .t__td--details,
-  .t__td[data-wrap] { white-space: normal; }
+  > * > tr > .t__td--details,
+  > * > tr > .t__td[data-wrap] { white-space: normal; }
 
-  .t__td[data-wrap] .t__cell {
+  > * > tr > .t__td[data-wrap] > .t__cell {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     overflow-wrap: anywhere;
   }
 
-  .t__cell.is-cut,
-  .t__sub.is-cut { cursor: pointer; }
-
-  .t__cell {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  > * > tr > .t__td.is-cut,
+  > * > tr > .t__td:not(.t__td--details) .is-cut { cursor: pointer; }
 
   // Звужену руками колонку заголовок не перелазить — обрізається так само.
-  .t__th {
+  // Комірка без `.t__cell` (підсумки, рядки руками) — теж: інакше довгий текст ліз на сусідню.
+  > * > tr > .t__td:not(.t__td--details, .t__td--toggle),
+  > * > tr > .t__td > .t__cell,
+  > * > tr > .t__th {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 }
 
-// Межа колонки для зміни ширини (useVirtualTable з `widthsKey`). Тиха: проявляється,
+// Межа колонки для зміни ширини (useTableWidths з `widthsKey`). Тиха: проявляється,
 // лише коли курсор над шапкою.
 .t__resize { display: none; }
 
-.t--resizable.t--frozen .t__th[data-col] .t__resize {
+.t--resizable.t--frozen > thead > tr > .t__th[data-col] > .t__resize {
   position: absolute;
   top: 0;
   right: 0;
@@ -309,12 +336,12 @@
 }
 
 // Той самий префікс, що й вище: інакше база перебила б підсвітку специфічністю.
-.t--resizable.t--frozen thead:hover .t__th[data-col] .t__resize::after {
+.t--resizable.t--frozen > thead:hover > tr > .t__th[data-col] > .t__resize::after {
   background: $color-border-strong;
 }
 
-.t--resizable.t--frozen .t__th[data-col] .t__resize:hover::after,
-.t--resizable.t--frozen .t__th[data-col] .t__resize.is-active::after {
+.t--resizable.t--frozen > thead > tr > .t__th[data-col] > .t__resize:hover::after,
+.t--resizable.t--frozen > thead > tr > .t__th[data-col] > .t__resize.is-active::after {
   top: 0;
   width: 2px;
   height: 100%;
@@ -323,7 +350,7 @@
 
 // Наведено на «скинути ширину» (UiTableCard): межі колонок, які він поверне,
 // світяться, як під час перетягування, — видно, що саме скинеться.
-.t-widths-preview .t--resizable.t--frozen .t__th[data-col][data-own] .t__resize::after {
+.t-widths-preview .t--resizable.t--frozen > thead > tr > .t__th[data-col][data-own] > .t__resize::after {
   top: 0;
   width: 2px;
   height: 100%;
@@ -342,11 +369,15 @@ body.t-resizing {
 
 // Зебра (`--ui-table-stripe-bg`) і вага ключової колонки (`--ui-table-key-weight`) — ручки
 // вигляду; за замовчуванням смуг немає, вага звичайна.
-.t tbody .t__row:nth-child(even):not(:hover, .t__row--totals, .t__row--details) {
+//
+// Смуга — за номером запису (`data-stripe` ставить TableBodyRow), а не за місцем у DOM: у
+// віртуальній таблиці намальовано лише частину рядків, і смуги перескакували при прокрутці, а
+// під розкритим рядком мінялись місцями. Рядки, написані руками, — за місцем, як були.
+.t > tbody > .t__row:is([data-stripe='even'], :not([data-stripe]):nth-child(even)):not(:hover, .t__row--totals, .t__row--details) {
   background: var(--ui-table-stripe-bg, transparent);
 }
-.t tbody .t__row:not(.t__row--totals, .t__row--details) > .t__td:first-child:not(.t__td--toggle),
-.t tbody .t__row:not(.t__row--totals, .t__row--details) > .t__td--toggle + .t__td {
+.t > tbody > .t__row:not(.t__row--totals, .t__row--details) > .t__td:first-child:not(.t__td--toggle),
+.t > tbody > .t__row:not(.t__row--totals, .t__row--details) > .t__td--toggle + .t__td {
   font-weight: var(--ui-table-key-weight, inherit);
 }
 

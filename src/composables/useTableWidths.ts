@@ -1,68 +1,34 @@
-// Ширини колонок таблиці — одне правило на всі таблиці: віртуальні (useVirtualTable
-// кличе це сам) і звичайні (звіт однією порцією, таблиця в картці).
+// Ширини колонок — одне правило на всі таблиці: віртуальні (useVirtualTable кличе це сам)
+// і звичайні (звіт однією порцією, таблиця в картці). Таблиця правил — docs/tables.md.
 //
-// Ширини браузер рахує по намальованих рядках, і прокрутка чи підвантаження їх
-// смикали б. Тому підбираємо їх один раз і заморожуємо (`t--frozen`,
-// table-layout: fixed): далі колонки не рухаються, а довше за ширину обрізається
-// «…» з підказкою, клік по обрізаному відкриває весь текст. Наново — інша
-// вибірка (інший перший рядок чи інші `selection`), вид чи ширина картки.
+// Три кроки, і кожен окремо:
+//   замір (columnRuler)  — скільки місця треба вмісту; лише коли прийшли інші дані чи колонки;
+//   розподіл (columnPlan) — скільки дати кожній колонці в цій картці; чиста арифметика;
+//   показ (тут)          — ширини на комірки шапки, `t--frozen` (table-layout: fixed).
 //
-// Міряємо все в один рядок (`t--measuring`): саме так таблиця й показує. Колишній
-// замір із переносом давав колонці ширину перенесеного тексту, а показ в один
-// рядок його різав. Далі ширину ділимо за видом колонки (meta.kind): значення й
-// кнопки — за вмістом, вільне місце — текстовим колонкам; без них — значенням.
-// Не влазить і в мінімум — прокрутка вбік, значення лишаються цілими, а текстові тримають
-// свій мінімум: стискати їх до заголовка, коли прокрутка вже є, — лише різати текст.
+// Таблиця ніколи не «розморожується»: старі ширини діють, доки не готові нові. Тому інше
+// вікно, вид чи повтор після помилки нічого не міряють, а лише ділять відоме наново.
 
-import { useDebounceFn, useEventListener, useResizeObserver } from '@vueuse/core'
-import { computed, nextTick, onScopeDispose, provide, ref, watch, type Ref } from 'vue'
+import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import { computed, onScopeDispose, provide, ref, watch, type Ref } from 'vue'
+import { ColumnPlan, type ColumnMeasure } from '../components/tables/columnPlan'
+import { ColumnRuler } from '../components/tables/columnRuler'
 import { TABLE_WIDTHS_KEY } from '../components/tables/tableCard.context'
-import { columnTitleOf, TableTextState } from '../components/tables/tableText'
-import { TableViewState } from '../components/tables/tableView'
 import { TableWidthsState } from '../components/tables/tableWidths'
-import { SharedConfig } from '../config'
+import { useColumnResize } from './useColumnResize'
+import { useCutCells } from './useCutCells'
 
-/** Вужче колонку руками не стиснути: лишається місце на «…» і межу. */
-const MIN_WIDTH = 40
-/** Текстова колонка не вужча за це (чи за свій текст, якщо він коротший); стискається нижче лише тоді, коли так таблиця вміщується без прокрутки. */
-const TEXT_MIN_WIDTH = 160
-/** Підказка обрізаної комірки — не довша: решту видно у вікні по кліку. */
-const TITLE_MAX = 300
+type TableRow = { id: string }
 
-/**
- * Розподілити `spare` між колонками `indexes`: кожна має щонайменше `mins[i]`;
- * далі — дорощуємо до природної ширини, а що лишилось — пропорційно їй.
- */
-function distribute(widths: number[], indexes: number[], natural: number[], mins: number[], spare: number): void {
-  let rest = spare - indexes.reduce((sum, index) => sum + mins[index], 0)
-  for (const index of indexes) widths[index] = mins[index]
-  const growth = indexes.map(index => Math.max(natural[index] - mins[index], 0))
-  const growthSum = growth.reduce((sum, value) => sum + value, 0)
-  const toNatural = Math.min(rest, growthSum)
-  indexes.forEach((index, position) => {
-    if (growthSum > 0) widths[index] += toNatural * growth[position] / growthSum
-  })
-  rest -= toNatural
-  const naturalSum = indexes.reduce((sum, index) => sum + natural[index], 0)
-  if (rest <= 0 || naturalSum <= 0) return
-  for (const index of indexes) widths[index] += rest * natural[index] / naturalSum
-}
-
-/** Обрізане: не влазить ні в ширину (один рядок), ні у висоту (три рядки переносу). */
-function isCut(element: HTMLElement): boolean {
-  return element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1
-}
+/** Самі дані рядка: обгортки таблиці (TanStack) нові на кожну порцію, а дані — ті самі. */
+const dataOf = (row: TableRow): unknown => ('original' in row ? row.original : row)
 
 export function useTableWidths(options: {
   /** Таблиця; скролиться її батько — область прокрутки UiTableCard чи картки. */
   table: Readonly<Ref<HTMLTableElement | null>>
-  /** Рядки в порядку показу: інший перший рядок — інша вибірка, міряємо наново. */
-  rows: () => ReadonlyArray<{ id: string }>
-  /**
-   * Параметри вибірки (період, фільтри, сортування). Змінились — міряємо наново,
-   * щойно прийдуть нові рядки, навіть із тим самим першим рядком: зчепки ті самі,
-   * а суми за інший місяць ширші, і заморожені ширини їх різали б.
-   */
+  /** Рядки в порядку показу. Інші дані — перевіряємо, чи все влазить. */
+  rows: () => ReadonlyArray<TableRow>
+  /** @deprecated Не потрібне: інші дані ядро бачить по самих рядках. */
   selection?: () => unknown
   /**
    * Ключ таблиці для ширин колонок, змінених руками. З ним межі колонок у шапці
@@ -72,334 +38,209 @@ export function useTableWidths(options: {
   widthsKey?: string
   /** Чи вже намальовано все, по чому міряти (віртуальна — запас рядків). Без нього — так. */
   isReady?: () => boolean
-  /** Що ще має перезапускати спробу заміру (віртуальна — намальовані рядки). */
-  trigger?: () => unknown
+  /** По скількох перших рядках міряємо (віртуальна малює не всі). Без нього — по всіх. */
+  sampleSize?: number
+  /** Чи ще йде запит: на екрані поки що старі рядки. */
+  isLoading?: () => boolean
 }) {
   const scrollEl = computed(() => options.table.value?.parentElement ?? null)
-  const isFrozen = ref(false)
-
-  function headerCells(): HTMLTableCellElement[] {
-    const head = options.table.value?.tHead
-    // Шапка з кількох рядків (групи колонок): fixed бере ширини з першого, а там
-    // об'єднані комірки — таку не заморожуємо, лишаємо браузеру.
-    return head?.rows.length === 1 ? [...head.rows[0].cells] : []
-  }
-
-  function unfreezeWidths(): void {
-    const table = options.table.value
-    table?.classList.remove('t--frozen')
-    if (table) table.style.width = ''
-    for (const cell of headerCells()) cell.style.width = ''
-    isFrozen.value = false
-  }
-
-  /** Ширина самого заголовка з відступами: менше текстовій колонці не дати — він завжди цілий. */
-  function headerWidth(cell: HTMLTableCellElement): number {
-    const label = cell.firstElementChild
-    if (!(label instanceof HTMLElement)) return cell.getBoundingClientRect().width
-    const style = getComputedStyle(cell)
-    return label.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
-  }
-
-  /** Ширини колонок за видом: див. шапку файлу. */
-  function planWidths(
-    cells: HTMLTableCellElement[],
-    natural: number[],
-    headers: number[],
-    own: Record<string, number>,
-    chips: boolean[],
-  ): number[] {
-    const widths = natural.slice()
-    const flexible: number[] = []
-    const texts: number[] = []
-    cells.forEach((cell, index) => {
-      const width = ownWidth(cell, own)
-      if (width !== undefined) widths[index] = width
-      else if (cell.dataset.kind === 'text') texts.push(index)
-      else if (cell.dataset.kind !== 'actions') flexible.push(index)
-    })
-
-    // Без відступів: таблиця в картці (не в області прокрутки) стоїть усередині них.
-    const parent = scrollEl.value
-    const padding = parent ? parseFloat(getComputedStyle(parent).paddingLeft) + parseFloat(getComputedStyle(parent).paddingRight) : 0
-    const available = (parent?.clientWidth ?? 0) - padding
-    const fixed = (indexes: number[]) => widths.reduce((sum, width, index) => (indexes.includes(index) ? sum : sum + width), 0)
-
-    if (texts.length) {
-      // Бажаний мінімум — до TEXT_MIN_WIDTH (коротший текст — своя ширина); межа —
-      // заголовок: він завжди цілий. Колонка з плашками — не вужча за найширшу
-      // плашку (її ширина й є замір): плашка ціла, «…» на ній немає, і вужча
-      // колонка показувала б кілька літер імені.
-      const mins = natural.slice()
-      const floors = natural.slice()
-      for (const index of texts) {
-        floors[index] = chips[index] ? natural[index] : Math.min(natural[index], headers[index])
-        mins[index] = Math.max(floors[index], Math.min(natural[index], TEXT_MIN_WIDTH))
-      }
-      const spare = available - fixed(texts)
-      const sumOf = (values: number[]) => texts.reduce((sum, index) => sum + values[index], 0)
-      if (spare > sumOf(mins)) {
-        distribute(widths, texts, natural, mins, spare)
-      } else if (spare > sumOf(floors)) {
-        // Трохи не влазить — текстові стискаються між межею й мінімумом, без прокрутки вбік.
-        const share = (spare - sumOf(floors)) / (sumOf(mins) - sumOf(floors) || 1)
-        for (const index of texts) widths[index] = floors[index] + (mins[index] - floors[index]) * share
-      } else {
-        // Не влазить і так — таблиця вже прокручується вбік, і стиснення текстових до заголовка
-        // нічого не рятує, лише ріже імена («Ш…»). Тож текстові — за своїм мінімумом (до
-        // TEXT_MIN_WIDTH), як і коли місця досить; решта прокручується вбік.
-        for (const index of texts) widths[index] = mins[index]
-      }
-      return widths
-    }
-
-    // Текстових немає — зайве місце значенням, кнопки лишаються за вмістом справа.
-    const spare = available - fixed(flexible)
-    const naturalSum = flexible.reduce((sum, index) => sum + natural[index], 0)
-    if (flexible.length && spare > naturalSum) distribute(widths, flexible, natural, natural, spare)
-    return widths
-  }
-
-  function freezeWidths(): void {
-    const table = options.table.value
-    const cells = headerCells()
-    if (isFrozen.value || !table || !cells.length || !options.rows().length) return
-    if (options.isReady && !options.isReady()) return
-
-    // Спершу всі заміри, потім усі ширини: інакше кожна записана ширина
-    // перераховувала б розкладку для наступного заміру. Підтягнута руками
-    // колонка бере свою ширину, решта — за видом.
-    // Дробні, як є: округлені вгору в сумі виходили ширші за картку на кілька
-    // пікселів, і прокрутка вбік зʼявлялась навіть там, де все вміщалось.
-    table.classList.add('t--measuring')
-    const natural = cells.map(cell => cell.getBoundingClientRect().width)
-    const headers = cells.map(headerWidth)
-    table.classList.remove('t--measuring')
-    // Рядки даних — ті, де комірок стільки ж, скільки колонок у шапці (не розпірки й не розкриття).
-    const bodyRows = [...table.tBodies].flatMap(body => [...body.rows]).filter(row => row.cells.length === cells.length)
-    const chips = cells.map((_, index) => bodyRows.some(row => row.cells[index].querySelector('.t-chips') !== null))
-    const widths = planWidths(cells, natural, headers, savedWidths.value, chips)
-    cells.forEach((cell, index) => {
-      cell.style.boxSizing = 'border-box'
-      cell.style.width = `${widths[index]}px`
-    })
-    fitTable(savedWidths.value)
-    // Висота шапки — плашці «скинути ширину» в куті (UiTableCard): заголовки в
-    // один рядок, тож після заморозки вона не змінюється.
-    // Дробна, як є: округлена зсувала нижню лінію плашки на пів пікселя від лінії шапки.
-    table.parentElement?.style.setProperty('--t-head-h', `${table.tHead?.getBoundingClientRect().height ?? 0}px`)
-    table.classList.add('t--frozen')
-    table.classList.toggle('t--resizable', options.widthsKey !== undefined)
-    isFrozen.value = true
-  }
-
-  // Новий перший рядок — інша вибірка; інший вид — інші колонки.
-  const firstRow = () => options.rows()[0]?.id
-  watch([firstRow, () => TableViewState.current.value], unfreezeWidths)
-
-  // Інші параметри вибірки — міряємо по рядках, що прийдуть: до відповіді на екрані
-  // ще старі, і міряти їх нема сенсу. Порожня відповідь — чекаємо далі.
-  let isSelectionStale = false
-  watch(() => options.selection?.(), () => { isSelectionStale = true }, { deep: true })
-  watch(options.rows, (rows) => {
-    if (!isSelectionStale || !rows.length) return
-    isSelectionStale = false
-    unfreezeWidths()
-    void nextTick(freezeWidths)
-  })
-  watch(
-    [options.table, firstRow, () => options.rows().length, () => TableViewState.current.value, () => options.trigger?.()],
-    freezeWidths,
-    { flush: 'post' },
-  )
-
-  // Картка стала іншої ширини (вікно, масштаб сторінки, бічне меню) — заміряні
-  // ширини вже не її: лишились би прокрутка вбік або порожнеча в колонках.
-  // Міряємо наново; підтягнуті руками колонки лишаються своїми.
-  let cardWidth = 0
-  const remeasure = useDebounceFn(() => {
-    if (drag || !isFrozen.value) return
-    unfreezeWidths()
-    void nextTick(freezeWidths)
-  }, 150)
-  useResizeObserver(scrollEl, ([entry]) => {
-    const width = Math.round(entry.contentRect.width)
-    if (width === cardWidth) return
-    const isFirst = cardWidth === 0
-    cardWidth = width
-    if (!isFirst) void remeasure()
-  })
-
-  // Шрифт сторінки довантажився після заміру — текст став ширшим за заміряне, і
-  // суми різались на кілька пікселів аж до наступного заміру. Міряємо наново.
-  useEventListener(globalThis.document?.fonts, 'loadingdone', () => void remeasure())
-
-  // === Ширини руками ========================================================
-  // Як в Excel: межа тягне лише свою колонку, решта лишаються своєї ширини й
-  // зсуваються. Таблиця тоді шириною в суму колонок: ширша за картку —
-  // прокрутка вбік, вужча — порожньо праворуч. Подвійний клік по межі повертає
-  // колонці автоматичну ширину.
   const savedWidths = computed(() => (options.widthsKey ? TableWidthsState.get(options.widthsKey) : {}))
 
-  function ownWidth(cell: HTMLTableCellElement, own: Record<string, number>): number | undefined {
-    const column = cell.dataset.col
-    return column ? own[column] : undefined
+  /** Є відповідь, скільки місця треба цим даним; `false` — чекаємо на рядки. */
+  const isMeasured = ref(false)
+  /** Заміри за набором колонок: повернулись до іншого виду — ширини ті самі. */
+  const known = new Map<string, ColumnMeasure[]>()
+  /**
+   * Замір по чужих рядках: колонки вже нові (інша вкладка), а відповідь ще йде. Перший
+   * замір по своїх замінює його, а не розширює.
+   */
+  let provisional: string | null = null
+
+  // === Замір ================================================================
+
+  // Інші дані — замір. Дописана порція, розкриття рядка, повторний рендер дають ті самі
+  // рядки від початку, і колонки не рухаються.
+  let measuredRows: unknown[] = []
+  watch(options.rows, (rows) => {
+    const next = rows.slice(0, options.sampleSize).map(dataOf)
+    if (!next.length) return
+    const shared = Math.min(next.length, measuredRows.length)
+    const isSame = shared > 0 && next.slice(0, shared).every((row, index) => row === measuredRows[index])
+    measuredRows = isSame && measuredRows.length > next.length ? measuredRows : next
+    if (!isSame) isMeasured.value = false
+  }, { immediate: true })
+
+  function availableWidth(): number {
+    const parent = scrollEl.value
+    if (!parent) return 0
+    // Без відступів: таблиця в картці (не в області прокрутки) стоїть усередині них.
+    const style = getComputedStyle(parent)
+    return parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   }
 
-  // Таблиця — рівно сума колонок: на 100% браузер розкидав би різницю по всіх
-  // колонках, зокрема й по кнопках. Без ручних ширин сума й так дорівнює картці
-  // (planWidths ділить саме її), а не влізло — ширша, з прокруткою вбік.
-  // `data-own` — колонки, підтягнуті руками: їх підсвічує наведення на «скинути».
-  function fitTable(own: Record<string, number>): void {
-    const table = options.table.value
-    const cells = headerCells()
-    if (!table) return
-    for (const cell of cells) cell.toggleAttribute('data-own', ownWidth(cell, own) !== undefined)
-    table.style.width = `${cells.reduce((sum, cell) => sum + parseFloat(cell.style.width), 0)}px`
+  /** Заміряти, якщо є що й чим; інакше лишається те, що знали. */
+  function measure(table: HTMLTableElement, header: HTMLTableRowElement, signature: string): void {
+    if (!options.rows().length || options.isReady?.() === false) return
+    const before = provisional === signature ? undefined : known.get(signature)
+    if (!before && !ColumnRuler.hasRows(table, header)) return
+
+    // Перші рядки віртуальної таблиці, а не ті, до яких докрутили: колонки не мають залежати від
+    // прокрутки. Нічого ще не знаємо, а перших на екрані немає — тоді ті, що є.
+    const isFromTop = before || ColumnRuler.hasRows(table, header, options.sampleSize)
+    const fresh = ColumnRuler.measure(table, header, isFromTop ? { sampleSize: options.sampleSize } : {})
+    known.set(signature, before ? ColumnPlan.grow(before, fresh, availableWidth()) : fresh)
+    provisional = !before && options.isLoading?.() ? signature : null
+    // Те, що змінилось досі, вже заміряно.
+    observer.takeRecords()
+    isMeasured.value = true
+    measureAfterFonts()
   }
 
-  let drag: {
-    handle: Element
-    cell: HTMLTableCellElement
-    startX: number
-    startWidth: number
-    tableWidth: number
-    isMoved: boolean
-  } | null = null
-
-  // Ширини з акаунта приїхали після заміру — кладемо їх поверх заміряних.
-  watch(savedWidths, (own) => {
-    if (!isFrozen.value || drag) return
-    for (const cell of headerCells()) {
-      const width = ownWidth(cell, own)
-      if (width !== undefined) cell.style.width = `${width}px`
+  // Вміст, що прийшов пізніше за рядки: підсумки окремим запитом, підпис замість id, інший
+  // заголовок. Міряємо лише ці комірки; влазять — нічого не відбувається.
+  function measureLate(table: HTMLTableElement, header: HTMLTableRowElement, records: MutationRecord[]): void {
+    const cells = new Set<Element>()
+    for (const { target } of records) {
+      const cell = ColumnRuler.cellOf(table, target)
+      // Кнопки й поля міняються, бо людина з ними працює: від цього колонки не рухаються.
+      if (!cell || cell.dataset.kind === 'actions' || cell.querySelector('input, select, textarea')) continue
+      cells.add(cell)
     }
-    fitTable(own)
-  })
+    const signature = ColumnRuler.signature(header)
+    const before = known.get(signature)
+    if (!cells.size || !before) return
 
-  function handleOf(event: Event): Element | null {
-    return event.target instanceof Element ? event.target.closest('.t__resize') : null
+    const fresh = ColumnRuler.measure(table, header, { sampleSize: options.sampleSize, cells })
+    const after = ColumnPlan.grow(before, fresh, availableWidth())
+    if (after === before) return
+    known.set(signature, after)
+    refresh()
   }
 
-  useEventListener(options.table, 'pointerdown', (event: PointerEvent) => {
-    const handle = handleOf(event)
-    const cell = handle?.closest('th')
+  // Шрифт таблиці ще вантажився — текст після нього ширший, і суми різались на кілька
+  // пікселів. Чекаємо лише на нього: інший шрифт, потрібний сторінці згодом, таблиці не чіпає.
+  let isWaitingFonts = false
+  function measureAfterFonts(): void {
+    const fonts = globalThis.document?.fonts
+    if (isWaitingFonts || fonts?.status !== 'loading') return
+    isWaitingFonts = true
+    void fonts.ready.then(() => {
+      isWaitingFonts = false
+      forget()
+    })
+  }
+
+  /** Заміряти наново з чистого аркуша: старі заміри вже не про ці дані. */
+  function forget(): void {
+    known.clear()
+    provisional = null
+    isMeasured.value = false
+    refresh()
+  }
+
+  // === Показ ================================================================
+
+  function refresh(): void {
     const table = options.table.value
-    if (!handle || !table || !options.widthsKey || !isFrozen.value || event.button !== 0) return
-    if (!(cell instanceof HTMLTableCellElement) || !cell.dataset.col) return
+    const header = table && ColumnRuler.header(table)
+    // Схована таблиця (вкладка, згорнутий блок) розмірів не має: чекаємо, поки покажуть.
+    if (!header || resize.isDragging() || !scrollEl.value?.clientWidth || !table.getClientRects().length) return
 
-    event.preventDefault()
-    // Усі колонки — рівно як зараз на екрані, таблиця — їхня сума: тоді рух
-    // межі змінює лише цю колонку, а не розкладається по сусідах.
-    const cells = headerCells()
-    const widths = cells.map(item => item.getBoundingClientRect().width)
-    cells.forEach((item, index) => { item.style.width = `${widths[index]}px` })
-    const tableWidth = widths.reduce((sum, width) => sum + width, 0)
-    table.style.width = `${tableWidth}px`
+    const signature = ColumnRuler.signature(header)
+    if (!known.has(signature)) isMeasured.value = false
+    if (!isMeasured.value) measure(table, header, signature)
+    const columns = known.get(signature)
+    if (columns) show(table, header, columns)
+  }
 
-    drag = { handle, cell, startX: event.clientX, startWidth: cell.getBoundingClientRect().width, tableWidth, isMoved: false }
-    handle.setPointerCapture(event.pointerId)
-    handle.classList.add('is-active')
-    document.body.classList.add('t-resizing')
-  })
+  // Своя ширина міняє лише свою колонку: автоматичні ширини решти від неї не залежать.
+  // Тому після перетягування, зміни періоду й перезавантаження таблиця та сама.
+  function show(table: HTMLTableElement, header: HTMLTableRowElement, columns: ColumnMeasure[]): void {
+    const widths = ColumnPlan.widths(columns, availableWidth())
+      .map((width, index) => savedWidths.value[columns[index].key] ?? width)
+    // Дробні, як є: округлені вгору в сумі виходили ширші за картку на кілька
+    // пікселів, і прокрутка вбік зʼявлялась навіть там, де все вміщалось.
+    for (const [index, cell] of [...header.cells].entries()) {
+      cell.style.boxSizing = 'border-box'
+      cell.style.width = `${widths[index]}px`
+      // Колонки, підтягнуті руками: їх підсвічує наведення на «скинути».
+      cell.toggleAttribute('data-own', columns[index].key in savedWidths.value)
+    }
+    // Таблиця — рівно сума колонок: на 100% браузер розкидав би різницю по всіх
+    // колонках, зокрема й по кнопках.
+    table.style.width = `${widths.reduce((sum, width) => sum + width, 0)}px`
+    table.classList.add('t--frozen')
+    table.classList.toggle('t--resizable', options.widthsKey !== undefined)
+    // Висота шапки — плашці «скинути ширину» в куті (UiTableCard). Дробна, як є:
+    // округлена зсувала нижню лінію плашки на пів пікселя від лінії шапки.
+    scrollEl.value?.style.setProperty('--t-head-h', `${header.getBoundingClientRect().height}px`)
+  }
 
-  useEventListener(options.table, 'pointermove', (event: PointerEvent) => {
+  // === Коли =================================================================
+
+  // Зміна в самій таблиці: намалювались рядки, додалась колонка, прийшла нова таблиця.
+  // Дивимось на те, що на екрані, а не вгадуємо причину: кожна забута причина — це
+  // таблиця без ширин. Нічого не змінилось для колонок — лише порівняли підпис.
+  let shownSignature = ''
+  function refreshIfNeeded(records: MutationRecord[] = []): void {
     const table = options.table.value
-    if (!drag || !table) return
-
-    const width = Math.max(drag.startWidth + event.clientX - drag.startX, MIN_WIDTH)
-    drag.cell.style.width = `${width}px`
-    table.style.width = `${drag.tableWidth + width - drag.startWidth}px`
-    drag.isMoved = true
-  })
-
-  function endDrag(event: PointerEvent): void {
-    if (!drag) return
-
-    const { handle, cell, isMoved } = drag
-    drag = null
-    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId)
-    handle.classList.remove('is-active')
-    document.body.classList.remove('t-resizing')
-
-    // Клік без руху (і перший клік подвійного) ширин не фіксує — таблицю назад.
-    const column = cell.dataset.col
-    if (!isMoved || !options.widthsKey || !column) {
-      fitTable(savedWidths.value)
+    if (!table) return
+    const header = ColumnRuler.header(table)
+    if (!header) {
+      // Міряти нема чого й не буде: інакше віртуальна таблиця весь час малювала б запас рядків.
+      if (ColumnRuler.isGrouped(table)) isMeasured.value = true
       return
     }
-
-    TableWidthsState.set(options.widthsKey, { ...savedWidths.value, [column]: Math.round(cell.getBoundingClientRect().width) })
+    const signature = ColumnRuler.signature(header)
+    if (isMeasured.value && signature === shownSignature && table.classList.contains('t--frozen')) {
+      if (records.length) measureLate(table, header, records)
+      return
+    }
+    shownSignature = signature
+    refresh()
   }
+  const observer = useMutationObserver(options.table, refreshIfNeeded, { childList: true, characterData: true, subtree: true })
+  watch([options.table, options.rows, isMeasured], () => refreshIfNeeded(), { flush: 'post', immediate: true })
 
-  useEventListener(options.table, 'pointerup', endDrag)
-  useEventListener(options.table, 'pointercancel', endDrag)
-
-  // Таблиця зникла посеред перетягування (порожня відповідь, перехід) — pointerup до неї вже
-  // не дійде, і сторінка лишалась би з курсором зміни ширини.
-  function dropDrag(): void {
-    if (!drag) return
-    drag = null
-    document.body.classList.remove('t-resizing')
-  }
-  watch(options.table, dropDrag)
-  onScopeDispose(dropDrag)
-
-  function keepWidths(own: Record<string, number>): void {
-    if (!options.widthsKey) return
-    TableWidthsState.set(options.widthsKey, own)
-    // Наново заміряти: автоматична ширина — та, що дає браузер за вмістом.
-    unfreezeWidths()
-    void nextTick(freezeWidths)
-  }
-
-  useEventListener(options.table, 'dblclick', (event: MouseEvent) => {
-    const column = handleOf(event)?.closest('th')?.dataset.col
-    if (!column) return
-
-    const rest = { ...savedWidths.value }
-    delete rest[column]
-    keepWidths(rest)
+  // Картка стала іншої ширини (вікно, масштаб сторінки, бічне меню) чи її показали. Не в
+  // самому спостерігачі, а в наступному кадрі: запис ширини посеред нього — помилка
+  // «ResizeObserver loop» у консолі.
+  let frame = 0
+  useResizeObserver(scrollEl, () => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(refresh)
   })
+  onScopeDispose(() => globalThis.cancelAnimationFrame?.(frame))
 
-  // Кнопка «скинути ширину» в підвалі UiTableCard. Без `widthsKey` — null: інакше
+  // === Ширини руками ========================================================
+
+  function setOwn(own: Record<string, number>): void {
+    if (options.widthsKey) TableWidthsState.set(options.widthsKey, own)
+  }
+
+  const resize = useColumnResize({
+    table: options.table,
+    isEnabled: () => options.widthsKey !== undefined && isMeasured.value,
+    onResize: (column, width) => setOwn({ ...savedWidths.value, [column]: width }),
+    onAuto: (column) => {
+      setOwn(Object.fromEntries(Object.entries(savedWidths.value).filter(([key]) => key !== column)))
+    },
+    onCancel: refresh,
+  })
+  // Сюди ж приходять ширини з акаунта, якщо він відповів після заміру.
+  watch(savedWidths, refresh)
+
+  // Кнопка «скинути ширину» в UiTableCard. Без `widthsKey` — null: інакше
   // картка всередині такої таблиці взяла б ширини таблиці-предка.
   provide(TABLE_WIDTHS_KEY, options.widthsKey === undefined ? null : {
     hasOwn: computed(() => Object.keys(savedWidths.value).length > 0),
-    reset: () => keepWidths({}),
+    reset: () => {
+      setOwn({})
+      forget()
+    },
   })
 
-  // Обрізаному — початок тексту в підказці й курсор-рука: клік відкриває весь.
-  // Дані оновились чи колонка поширшала — підказку переписуємо або знімаємо; чужу не чіпаємо.
-  const showFullHint = SharedConfig.get().labels.tableShowFull
-  const ownTitles = new WeakMap<HTMLElement, string>()
-  useEventListener(options.table, 'mouseover', (event: MouseEvent) => {
-    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('.t__cell, .t__sub') : null
-    if (!target || (target.title && target.title !== ownTitles.get(target))) return
-    if (!isCut(target)) {
-      if (ownTitles.delete(target)) {
-        target.removeAttribute('title')
-        target.classList.remove('is-cut')
-      }
-      return
-    }
-    const text = target.innerText.trim()
-    const start = text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX)}…` : text
-    target.title = showFullHint ? `${start}\n\n${showFullHint}` : start
-    ownTitles.set(target, target.title)
-    target.classList.add('is-cut')
-  })
+  useCutCells(options.table)
 
-  // Клік по обрізаному — вікно з повним текстом. Ловимо раніше за рядок (capture)
-  // і далі не пускаємо: клік по рядку відкриває картку, а тут хотіли прочитати.
-  // Посилання й кнопки в комірці працюють як завжди.
-  useEventListener(options.table, 'click', (event: MouseEvent) => {
-    const target = event.target instanceof Element ? event.target : null
-    const cell = target?.closest<HTMLElement>('.t__cell, .t__sub')
-    if (!cell || !isCut(cell) || target?.closest('a, button, input, select, textarea, label')) return
-    event.stopPropagation()
-    TableTextState.open({ title: columnTitleOf(cell), text: cell.innerText.trim() })
-  }, { capture: true })
-
-  return { isFrozen }
+  return { isMeasured }
 }

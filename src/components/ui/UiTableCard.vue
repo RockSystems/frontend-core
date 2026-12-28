@@ -111,11 +111,11 @@ function measureInsets(): void {
   const prev = edgeInsets.value
   if (prev.left !== left || prev.right !== right || prev.bottom !== bottom) edgeInsets.value = { left, right, bottom }
 }
+// Лише знайти таблицю: міряють спостерігачі розмірів вище. Замір після кожного рендера
+// перечитував стилі всієї шапки на кожному кроці прокрутки віртуальної таблиці.
 function trackTable(): void {
   const table = scrollEl.value?.querySelector('table') ?? null
   if (table !== tableEl.value) tableEl.value = table
-  measureEdges()
-  measureInsets()
 }
 onMounted(trackTable)
 onUpdated(trackTable)
@@ -290,10 +290,24 @@ onUpdated(trackTable)
   // пейджера; вона й скролиться, шапка та пейджер лишаються на місці.
   // Смуга прокрутки — тонка, без стрілок, як в інших прокрутках кита (scrollbarStyle):
   // системна зі стрілками на Windows виглядала чужою в картці.
+  //
+  // Місце під смугу — завжди: зʼявилась вона через розкритий рядок чи нову порцію — картка
+  // всередині не вужчає, і колонки не рухаються. Поки смуги немає, у цьому місці
+  // продовжується шапка (`--t-head-h` ставить useTableWidths).
   &__scroll {
     overflow: auto;
     flex: 1;
+    scrollbar-gutter: stable;
+    background:
+      linear-gradient(#{$color-border}, #{$color-border}) no-repeat right 0 top calc(var(--t-head-h, 0px) - 1px) / 24px min(1px, var(--t-head-h, 0px)),
+      linear-gradient(var(--ui-table-head-bg, #{$color-page-bg}), var(--ui-table-head-bg, #{$color-page-bg})) no-repeat right 0 top 0 / 24px var(--t-head-h, 0px);
     @include scrollbarStyle(8px);
+  }
+
+  // Картка по висоті вмісту вниз не прокручується — місце під смугу ні до чого.
+  &--fit &__scroll {
+    scrollbar-gutter: auto;
+    background: none;
   }
 
   // Обгортка області прокрутки — опора для тіней країв; сама не прокручується.

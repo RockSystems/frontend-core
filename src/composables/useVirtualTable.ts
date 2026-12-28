@@ -86,19 +86,23 @@ export function useVirtualTable(options: {
   watch(() => list.params, () => virtualizer.value.scrollToOffset(0), { deep: true })
 
   // Ширини колонок — спільне правило всіх таблиць (useTableWidths). Віртуальній
-  // міряти лише тоді, коли запас рядків уже намальований (рядки несуть data-index):
-  // інакше замір пішов би по видимих. data-index буває й на самому tbody (рядок із
-  // розкриттям — свій tbody): без `tbody[data-index]` такі таблиці не заморожувались.
-  const { isFrozen } = useTableWidths({
+  // міряти лише тоді, коли запас рядків уже намальований: інакше замір пішов би по видимих.
+  const { isMeasured } = useTableWidths({
     table: options.table,
     rows: options.rows,
-    selection: () => list.params,
     widthsKey: options.widthsKey,
-    trigger: () => items.value,
-    isReady: () =>
-      (options.table.value?.querySelectorAll('tbody[data-index], tbody [data-index]').length ?? 0) >= items.value.length,
+    sampleSize: WARM_OVERSCAN,
+    isLoading: () => list.data.isLoading,
+    isReady: () => !isWidthsWarm.value && drawnRows() >= items.value.length,
   })
-  watch(isFrozen, (frozen) => { isWidthsWarm.value = frozen }, { immediate: true })
+  watch(isMeasured, (measured) => { isWidthsWarm.value = measured }, { immediate: true })
+
+  /** Намальовані рядки: `data-index` — на рядку чи на його tbody (рядок із розкриттям — свій tbody). */
+  function drawnRows(): number {
+    const bodies = [...options.table.value?.tBodies ?? []]
+    return bodies.reduce((sum, body) =>
+      sum + (body.dataset.index === undefined ? [...body.rows].filter(row => row.dataset.index !== undefined).length : 1), 0)
+  }
 
   return { items, padTop, padBottom, measure }
 }

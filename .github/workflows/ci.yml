@@ -25,6 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
+      # Ширини колонок і розкладку рахує лише справжній браузер. Chrome на ubuntu-latest уже стоїть.
+      - run: npm run test:browser
       - name: Нова версія, якщо змінився код пакета
         if: github.event_name == 'pull_request'
         run: node scripts/check-version.mjs origin/${{ github.base_ref }}
