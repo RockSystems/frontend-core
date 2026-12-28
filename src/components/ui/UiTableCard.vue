@@ -92,6 +92,11 @@ useResizeObserver(tableEl, () => {
 // краю картки, — бо ховаються колонки саме під ними. Міряємо по рядку шапки. Знизу тінь
 // закінчується над горизонтальною смугою прокрутки, а не лягає на неї.
 const edgeInsets = ref({ left: 0, right: 0, bottom: 0 })
+// Плашка «скинути ширину» межі останньої колонки не накриває: стоїть ліворуч від неї, де б та не
+// була, — на краю картки чи трохи раніше, якщо таблицю звузили руками.
+const CAP_WIDTH = 36
+const HANDLE_WIDTH = 8
+const capRight = ref(HANDLE_WIDTH)
 function measureInsets(): void {
   const el = scrollEl.value
   const row = el?.querySelector('thead tr') ?? el?.querySelector('tr')
@@ -108,6 +113,9 @@ function measureInsets(): void {
       if (style.right !== 'auto') right = Math.max(right, box.right - rect.left)
     }
   }
+  const blank = el && tableEl.value ? el.clientWidth - tableEl.value.offsetWidth : 0
+  capRight.value = HANDLE_WIDTH + (blank > 0 && blank < CAP_WIDTH + HANDLE_WIDTH ? blank : 0)
+
   const prev = edgeInsets.value
   if (prev.left !== left || prev.right !== right || prev.bottom !== bottom) edgeInsets.value = { left, right, bottom }
 }
@@ -167,6 +175,7 @@ onUpdated(trackTable)
       <div v-if="widths?.hasOwn.value" class="ui-table-card__corner">
         <UiIconButton
           class="ui-table-card__cap"
+          :style="{ right: `${capRight}px`, width: `${CAP_WIDTH}px` }"
           variant="ghost"
           tone="muted"
           :aria-label="widthsResetLabel"
@@ -242,9 +251,6 @@ onUpdated(trackTable)
   &__corner &__cap {
     position: absolute;
     top: 0;
-    // Не до самого краю: там межа останньої колонки, і плашка не давала б її тягнути.
-    right: 8px;
-    width: 36px;
     height: var(--t-head-h, 36px);
     padding-left: 12px;
     border-bottom: 1px solid $color-border;

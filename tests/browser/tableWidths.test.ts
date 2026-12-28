@@ -597,10 +597,12 @@ describe('ширини, підтягнуті руками', () => {
 })
 
 describe('кнопка «скинути ширину»', () => {
-  it('не накриває межу останньої колонки', async () => {
-    stand = await mountTable({ widthsKey: 'cap-edge' })
+  it.each([[0, 0], [-20, 20], [-200, 200]])('не накриває межу останньої колонки: звузили на %i', async (by, blank) => {
+    stand = await mountTable({ widthsKey: `cap-edge${by}` })
     await drag('driver', 20)
-    await drag('route', -20)
+    // Колонку «Водій» розширили на 20 — остання має віддати стільки ж, щоб таблиця стала рівно в картку.
+    await drag('route', by - 20)
+    expect(Math.abs(stand.scroll().clientWidth - stand.table().offsetWidth - blank)).toBeLessThan(3)
 
     const cap = document.querySelector<HTMLElement>('.ui-table-card__cap')!
     // Так плашка поводиться, коли курсор над шапкою.
@@ -608,7 +610,7 @@ describe('кнопка «скинути ширину»', () => {
     const head = stand.table().tHead!.getBoundingClientRect()
     const at = (x: number) => document.elementFromPoint(x, head.top + 12)
     expect(at(head.right - 3)?.className).toBe('t__resize')
-    expect(at(head.right - 24)?.closest('.ui-table-card__cap')).toBe(cap)
+    expect(cap.getBoundingClientRect().right).toBeLessThanOrEqual(stand.scroll().getBoundingClientRect().right - 8)
   })
 
   it('повертає всі колонки, і внизу списку теж', async () => {
