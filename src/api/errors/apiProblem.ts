@@ -52,8 +52,11 @@ export class ApiProblemHelper {
     }
   }
 
-  /** `{ message, errors: { поле: [тексти] } }`: на поле один запис, з першим текстом. */
-  private static laravelValidation({ message, errors }: Record<string, unknown>, httpStatus: number): ApiProblem | null {
+  /**
+   * `{ message, errors: { поле: [тексти] } }`: на поле один запис, з першим текстом. `message` не беремо:
+   * це перший текст із хвостом «(and 1 more error)», який без перекладу в проєкті англійський.
+   */
+  private static laravelValidation({ errors }: Record<string, unknown>, httpStatus: number): ApiProblem | null {
     if (httpStatus !== 422 || typeof errors !== 'object' || errors === null || Array.isArray(errors)) return null
 
     const entries = Object.entries(errors).flatMap(([field, texts]): ApiProblemEntry[] => {
@@ -67,7 +70,7 @@ export class ApiProblemHelper {
       status: httpStatus,
       code: 'VALIDATION_FAILED',
       title: 'VALIDATION_FAILED',
-      detail: typeof message === 'string' ? message : undefined,
+      detail: entries[0].detail,
       errors: entries,
     }
   }

@@ -38,8 +38,10 @@ export class MountedFields {
   }
 
   /** Поля, де дату чи час набрано не до кінця: значення форми не те, що людина бачить у полі. */
-  get unfinishedPaths(): string[] {
-    return [...this.fields].filter(field => [...field.unfinished].some(check => check())).flatMap(field => field.paths())
+  get unfinished(): { paths: readonly string[], isFocused: boolean }[] {
+    return [...this.fields]
+      .filter(field => [...field.unfinished].some(check => check()))
+      .map(field => ({ paths: field.paths(), isFocused: Boolean(field.root()?.contains(document.activeElement)) }))
   }
 
   /**

@@ -19,6 +19,7 @@ import { ActionCancelledError } from '../errors/actionCancelled'
 import { ApiErrorHelper } from '../errors/apiError.helper'
 import { FormErrorScope } from '../errors/formErrorScope'
 import { FormFeedbackKey, type FormFeedbackSlot } from '../errors/formFeedback'
+import { HiddenFieldPath } from '../errors/hiddenFieldPath'
 import { handleApiError, logUnexpected } from '../errors/useHandleError'
 import { ServerFieldErrors, valueAtPath } from '../errors/serverFieldErrors'
 
@@ -107,14 +108,18 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
     const fieldPaths = paths.fieldPaths ?? [...form.fieldPaths, ...mountedFields.paths]
     const fitsForm = ApiErrorHelper.fitsForm(error, fieldPaths, paths.map)
 
+    let refused: Record<string, string> = {}
     const setErrors = (fields: Record<string, string>) => {
+      refused = fields
       serverErrors.remember(fields)
       form.setErrors(fields)
-      // Відмову, що не вся лягла в поля, цілком показує той, хто нас викликав: удруге не кажемо.
-      if (fitsForm) void reveal(fields)
-      else void nextTick(() => focusFirstError(submitted))
     }
     ApiErrorHelper.applyToForm(error, { setErrors, fieldPaths }, paths.map)
+
+    // Відмову, що не вся лягла в поля, цілком показує той, хто нас викликав: удруге не кажемо. Курсор
+    // однаково до першої помилки: під поле її міг поставити й сам сабміт (`setFieldError`).
+    if (fitsForm) void reveal(refused)
+    else void nextTick(() => focusFirstError(submitted))
 
     return fitsForm
   }
@@ -144,7 +149,9 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
           }
         }),
       // Схема не пропустила — так само до першого поля з помилкою.
-      ({ errors }) => void reveal(errors as Record<string, string>),
+      ({ errors }) => void reveal(Object.fromEntries(
+        Object.entries(errors as Record<string, string>).map(([path, text]) => [HiddenFieldPath.clean(path), text]),
+      )),
     )
 
     // Повторний Enter, поки йде перший запит, не шле другий.
@@ -174,22 +181,31 @@ function focusFirstError(submitted: HTMLFormElement | null): void {
   const errors = [...currentForm(submitted)?.querySelectorAll('.ui-errors') ?? []]
   const error = errors.find(element => element.getClientRects().length > 0) ?? errors[0]
   const field = error?.closest('.smart-field, .segmented-control, .date-range-form-input') ?? error?.parentElement
-  if (!field) return
+  if (!error || !field) return
 
   field.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  errorControl(field)?.focus({ preventScroll: true })
+  errorControl(field, error)?.focus({ preventScroll: true })
 }
 
+const TYPED_CONTROL = '.ui-date__segment, input, select, textarea'
+/** Кнопка-значок — дія над полем (підказка, прибрати файл), а не саме поле: Enter на ній стер би набране. */
+const BUTTON_CONTROL = 'button:not(.smart-field__hint, .ui-icon-btn)'
+
 /**
- * Куди в полі ставити курсор — туди, куди веде його підпис. Перша кнопка в розмітці не те: нею
- * бував значок підказки, а в даті — хрестик, і Enter стирав дату замість зберегти.
+ * Куди в полі ставити курсор: у контрол з `id` від SmartField, інакше туди, куди веде підпис. Перша
+ * кнопка в розмітці не те: нею бував значок підказки, а в даті — хрестик, і Enter стирав дату
+ * замість зберегти.
  */
-function errorControl(field: Element): HTMLElement | null {
+function errorControl(field: Element, error: Element): HTMLElement | null {
+  const own = document.getElementById(error.id.replace(/-errors$/, ''))
+  if (own?.matches(`${TYPED_CONTROL}, button`)) return own
+
   const labelled = [...field.querySelectorAll('label')].map(label => label.control).filter(control => control !== null)
 
   return labelled.find(control => control.getAttribute('aria-invalid') === 'true')
     ?? labelled[0]
-    ?? field.querySelector<HTMLElement>('input, select, textarea, button:not(.smart-field__hint)')
+    ?? field.querySelector<HTMLElement>(TYPED_CONTROL)
+    ?? field.querySelector<HTMLElement>(BUTTON_CONTROL)
 }
 
 /** Повторюваний блок полів форми (інтервали дня, рядки чека). */

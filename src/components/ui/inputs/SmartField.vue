@@ -27,6 +27,7 @@ useFormField(() => props.name);
 const inputId = useId();
 // Помилка звʼязана з полем (`aria-describedby`), і поле позначене `aria-invalid`:
 // читалка каже «невірно» й читає текст помилки, коли фокус на полі. Те саме їде в `field`.
+// За цим же `id` форма знаходить, куди поставити курсор (useAppForm, errorControl).
 const errorsId = `${inputId}-errors`;
 </script>
 

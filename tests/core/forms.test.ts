@@ -2,6 +2,7 @@
 // Таблиця з docs/forms.md: що сталось × що бачить людина. Справжні поля ядра, справжній vee-validate.
 // Курсор, набір дат і розкладку перевіряє справжній браузер: tests/browser/forms.test.ts.
 
+import { CanceledError } from 'axios'
 import { Field, useField } from 'vee-validate'
 import { createApp, defineComponent, h, nextTick, reactive, type App, type VNode } from 'vue'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -232,6 +233,38 @@ describe('a refused save leaves exactly one visible text', () => {
     }
   })
 
+  it('stays silent when the request was cancelled', async () => {
+    configure({ submitFailed: 'failed' })
+    const stand = await mounted(FIELDS.text, 'x', () => { throw new CanceledError() })
+    await stand.save()
+
+    expect(texts()).toEqual([])
+    expect(page.querySelector('.ui-btn__failed-text')).toBeNull()
+  })
+
+  it('names a refusal that fits the form only in part once, not twice', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const stand = await mountForm({
+      schema: z.object({ shown: z.string(), hidden: z.string() }), values: { shown: 'x', hidden: 'x' }, fields: () => [input('shown')],
+      onSave: () => { throw refusal(422, 'hidden', 'unknown') },
+    })
+    await stand.save()
+
+    expect(texts()).toEqual(['check the fields'])
+  })
+
+  // Відмова не про поле, але сабміт знає, про яке вона, і сам ставить під нього текст.
+  it.each([403, 409, 422])('goes to the field the submit marked itself: %i', async (status) => {
+    const stand = await mountForm({
+      schema: z.object({ a: z.string(), b: z.string() }), values: { a: 'x', b: 'x' }, fields: () => [input('a'), input('b')],
+      onSave: () => { stand.form.setFieldError('b', 'not allowed'); throw refusal(status) },
+    })
+    await stand.save()
+
+    expect(texts()).toContain('not allowed')
+    expect(document.activeElement).toBe(page.querySelector('input[name="b"]'))
+  })
+
   it('says it on the submit button when the project has the short word', async () => {
     configure({ submitFailed: 'failed' })
     const stand = await mounted(FIELDS.hidden, '')
@@ -288,6 +321,37 @@ describe('what counts as seen', () => {
     await stand.save()
 
     expect(texts()).toEqual(['fill it', 'fill it'])
+  })
+
+  it('a visible radio with the same text does not cover the hidden field either', async () => {
+    const same = z.object({ a: z.string().min(1, 'fill it'), b: z.string().min(1, 'fill it') })
+    const radio = h(RadioSegmentFormInput as never, { name: 'a', label: 'a', items: [{ id: 'a', value: 'a', title: 'A' }] })
+    const stand = await mountForm({ schema: same, values, fields: () => [radio] })
+    await stand.save()
+
+    expect(texts()).toEqual(['fill it', 'fill it'])
+  })
+
+  it('the error of a hidden field does not land under a neighbour whose name begins the same', async () => {
+    const volume = z.object({ volume: z.string(), volume_from: z.string().min(1, 'fill volume_from') })
+    const stand = await mountForm({ schema: volume, values: { volume: 'x', volume_from: '' }, fields: () => [input('volume')] })
+    await stand.save()
+    expect(page.querySelector('.ui-error')).toBeNull()
+    expect(texts()).toEqual(['fill volume_from'])
+
+    // І наступна перевірка форми його туди не кладе.
+    await stand.form.validate()
+    await settle()
+    expect(page.querySelector('.ui-error')).toBeNull()
+  })
+
+  it('the error inside an object stays under the one field that edits all of it', async () => {
+    const schema = z.object({ price: z.object({ amount: z.string().min(1, 'fill amount') }) })
+    const stand = await mountForm({ schema, values: { price: { amount: '' } }, fields: () => [input('price')] })
+    await stand.save()
+
+    expect(page.querySelector('.ui-error')!.textContent).toBe('fill amount')
+    expect(texts()).toEqual(['fill amount'])
   })
 
   it('a field that appears because of the error shows it itself', async () => {

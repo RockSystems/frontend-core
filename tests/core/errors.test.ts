@@ -158,7 +158,8 @@ describe('ApiErrorHelper.applyToForm', () => {
 })
 
 describe('the default Laravel 422 body: { message, errors: { field: [texts] } }', () => {
-  const laravel = (errors: unknown) => apiError(422, { message: 'Перевірте дату (і ще 1 помилка)', errors })
+  // Хвіст дописує сам Laravel, і без перекладу в проєкті він англійський.
+  const laravel = (errors: unknown) => apiError(422, { message: 'Дата пізніше за сьогодні (and 1 more error)', errors })
   const twoFields = { hired_at: ['Дата пізніше за сьогодні', 'Невірний формат'], 'parts.0.rate': ['Ставка обовʼязкова'] }
   const formOf = (error: AppError) => {
     const setErrors = vi.fn()
@@ -172,10 +173,10 @@ describe('the default Laravel 422 body: { message, errors: { field: [texts] } }'
     expect(ApiErrorHelper.fitsForm(laravel(twoFields), ['hiredAt', 'parts[0].rate'])).toBe(true)
   })
 
-  it('without a form says the same: the one text, or the summary for several', () => {
+  it('without a form says the text of the first field, never the summary with its English tail', () => {
     configure({ showDetail: true, codes: {} })
     expect(ApiErrorHelper.message(laravel({ hired_at: ['Дата пізніше за сьогодні'] }))).toBe('Дата пізніше за сьогодні')
-    expect(ApiErrorHelper.message(laravel(twoFields))).toBe('Перевірте дату (і ще 1 помилка)')
+    expect(ApiErrorHelper.message(laravel(twoFields))).toBe('Дата пізніше за сьогодні')
   })
 
   it('names the field with the project text when server texts are not shown', () => {

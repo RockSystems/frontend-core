@@ -34,7 +34,8 @@ import { computed, ref } from 'vue'
 import { SharedConfig } from '../../../../config'
 import { TypedDay } from '../../../../helpers/typedDay.helper'
 import { useUnfinishedInput } from '../../../../composables/useFormField'
-import { isHalfTyped, typedDate } from './typedSegments'
+import DateSegments, { type SegmentValues } from './DateSegments'
+import { hasTypedDate, isHalfTyped, typedDate, typedTime } from './typedSegments'
 import TimeInput from './TimeInput.vue'
 
 const props = defineProps<{
@@ -137,6 +138,15 @@ function onFocusIn(event: FocusEvent): void {
   else if (!isDayHeld) typedDay.reset()
 }
 
+/** Що стоїть у полі, разом із недописаним. */
+const fieldSegments = ref<{ read: () => SegmentValues; write: (next: SegmentValues) => void } | null>(null)
+
+/** День з календаря приходить зі своїм часом, а людина вже могла набрати інший: лишаємо її. */
+function onDate(next: DateValue | undefined): void {
+  const { hour, minute } = unfinishedTime() ?? fieldSegments.value?.read() ?? {}
+  onUpdate(next && 'hour' in next ? next.set({ hour: hour ?? 0, minute: minute ?? 0 }) : next)
+}
+
 function onUpdate(next: DateValue | undefined): void {
   // Рік ще набирають («2», «20», «202»): reka вже вважає дату повною (рік 0002). Такої дати
   // формі не віддаємо — інакше перевірка блимала б на кожній цифрі. Так і лишили — форма не
@@ -173,13 +183,13 @@ function onFocusOut(event: FocusEvent): void {
 function onOpen(open: boolean): void {
   // Після кожної зміни дати reka просить закрити календар, навіть закритий: для форми це не blur.
   if (open === isOpen.value) return
+  // «08:––» у календарі переходить у поле, а не зникає разом із ним.
+  const time = open ? null : unfinishedTime()
+  if (time) fieldSegments.value?.write(time)
   isOpen.value = open
   typedDay.reset()
   if (!open) emit('blur')
 }
-
-/** Нове число — поле малюється наново зі значення форми. */
-const fieldKey = ref(0)
 
 /**
  * Натиснули день, який уже вибрано: значення те саме, reka про це не каже. Для людини це «так, він»,
@@ -187,16 +197,30 @@ const fieldKey = ref(0)
  */
 function onDayPick(day: DateValue): void {
   if (!value.value || serialize(day).slice(0, 10) !== serialize(value.value).slice(0, 10)) return
-  if (isHalfTyped(root.value)) fieldKey.value++
+  if (isHalfTyped(root.value)) fieldSegments.value?.write(partsOf(value.value))
   if (!props.withTime) onOpen(false)
 }
 
+function partsOf(date: DateValue): SegmentValues {
+  const { year, month, day } = date
+  return 'hour' in date ? { year, month, day, hour: date.hour, minute: date.minute } : { year, month, day }
+}
+
+function clear(): void {
+  // Недописане reka сама не стирає: у полі лишилось би те, чого у формі вже немає.
+  const noDate: SegmentValues = { year: null, month: null, day: null }
+  fieldSegments.value?.write(props.withTime ? { ...noDate, hour: null, minute: null } : noDate)
+  emit('update:modelValue', '')
+}
+
 // Час у календарі: поле з часом обирають там повністю — день у сітці, години й хвилини під нею.
-// Без цього календар давав обрати лише день, а час доводилось набирати в полі.
+// Без цього календар давав обрати лише день, а час доводилось набирати в полі. Показує те саме, що
+// й поле: час може вже стояти там, коли дату ще не дописано.
 const timeText = computed(() => {
-  const current = value.value
-  return current && 'hour' in current ? `${String(current.hour).padStart(2, '0')}:${String(current.minute).padStart(2, '0')}` : ''
+  const { hour, minute } = fieldSegments.value?.read() ?? {}
+  return hour == null || minute == null ? '' : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
 })
+const timeField = ref<InstanceType<typeof TimeInput> | null>(null)
 
 function onTimeText(text: string): void {
   const [hour, minute] = text.split(':').map(Number)
@@ -204,11 +228,21 @@ function onTimeText(text: string): void {
   onTime({ hour, minute })
 }
 
-function onTime(next: { hour: number; minute: number }): void {
+function onTime({ hour, minute }: { hour: number; minute: number }): void {
   const typed = typedDate(root.value)
-  const base = value.value ?? (typed ? new CalendarDate(typed.year, typed.month, typed.day) : emptyPlaceholder.value)
-  const date = 'hour' in base ? base : new CalendarDateTime(base.year, base.month, base.day)
-  onUpdate(date.set({ hour: next.hour, minute: next.minute }))
+  // Дату не дописано: час стає поруч і чекає на неї. Ні сьогодні, ні стару дату не підставляємо.
+  if (!typed && hasTypedDate(root.value)) {
+    fieldSegments.value?.write({ hour, minute })
+    return
+  }
+  const { year, month, day } = typed ?? emptyPlaceholder.value
+  onUpdate(new CalendarDateTime(year, month, day, hour, minute))
+}
+
+/** Час, набраний у календарі не до кінця («08:––»): `TimeInput` віддає лише повний. */
+function unfinishedTime(): SegmentValues | null {
+  const time: HTMLElement | null = timeField.value?.$el ?? null
+  return isHalfTyped(time) ? typedTime(time) : null
 }
 
 // Тип значення без дати — щоб календар відкривався на сьогодні з потрібною точністю.
@@ -239,19 +273,19 @@ const emptyPlaceholder = computed<DateValue>(() => {
       fixed-weeks
       prevent-deselect
       :close-on-select="!withTime"
-      @update:model-value="onUpdate"
+      @update:model-value="onDate"
       @update:open="onOpen"
     >
       <!-- Якір — усе поле: календар відкривається під його лівим краєм, а не під іконкою. -->
       <DatePickerAnchor as-child>
       <DatePickerField
-        :key="fieldKey"
         v-slot="{ segments }"
         class="ui-date__field"
         :class="{ 'ui-date__field--invalid': invalid, 'ui-date__field--disabled': disabled }"
         :aria-invalid="invalid || undefined"
         :aria-describedby="describedBy"
       >
+        <DateSegments ref="fieldSegments" />
         <span class="ui-date__segments">
           <template v-for="item in segments" :key="item.part">
             <DatePickerInput v-if="item.part === 'literal'" :part="item.part" class="ui-date__literal">
@@ -268,7 +302,7 @@ const emptyPlaceholder = computed<DateValue>(() => {
           class="ui-date__icon"
           :title="labels.clear"
           :aria-label="labels.clear"
-          @click="emit('update:modelValue', '')"
+          @click="clear"
         >
           <X :size="14" />
         </button>
@@ -312,6 +346,7 @@ const emptyPlaceholder = computed<DateValue>(() => {
         <div v-if="withTime" class="ui-date-time">
           <!-- Те саме поле часу, що й окреме: набрати або обрати мишкою годину й хвилину. -->
           <TimeInput
+            ref="timeField"
             class="ui-date-time__field"
             :model-value="timeText"
             :readonly="readonly"
