@@ -107,8 +107,7 @@ watch(hasSub, (has, _previous, onCleanup) => {
             <Info :size="12" />
           </span>
           <span v-if="header.column.getIsSorted()" class="t__sort">
-            {{ header.column.getIsSorted() === 'asc' ? '↑' : '↓' }}
-            <sup v-if="isPrioShown(header)" class="t__sort-prio">{{ header.column.getSortIndex() + 1 }}</sup>
+            {{ header.column.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown(header)" class="t__sort-prio">{{ header.column.getSortIndex() + 1 }}</sup>
           </span>
 
           <template v-if="subOf(header) && !isWide">
@@ -121,8 +120,7 @@ watch(hasSub, (has, _previous, onCleanup) => {
             >
               {{ subOf(header)?.header }}
               <span v-if="subColumnOf(header)?.getIsSorted()" class="t__sort">
-                {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}
-                <sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
+                {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
               </span>
             </button>
             <span v-else class="t__th-sub">{{ subOf(header)?.header }}</span>
@@ -146,8 +144,7 @@ watch(hasSub, (has, _previous, onCleanup) => {
       >
         {{ subOf(header)?.header }}
         <span v-if="subColumnOf(header)?.getIsSorted()" class="t__sort">
-          {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}
-          <sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
+          {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
         </span>
         <span class="t__resize" :title="resizeTitle" @click.stop />
       </th>

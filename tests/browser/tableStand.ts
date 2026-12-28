@@ -163,7 +163,7 @@ export async function mountTable(options: {
 
     return () => h(UiTableCard, { isEmpty: !state.isLoading && !state.rows.length, isError: state.isError, emptyText: '-', errorText: '-' }, () =>
       h('table', { ref: 'tableEl', class: 't under-test' }, [
-        h('thead', table.getHeaderGroups().map(headerGroup => h(TableHeaderRow as never, { headerGroup, hasLeadingCell: canExpand }))),
+        h('thead', table.getHeaderGroups().map(headerGroup => h(TableHeaderRow as never, { headerGroup, hasLeadingCell: canExpand, isMultiSort: true }))),
         body(),
         state.isLoading ? null : h('tfoot', table.getFooterGroups().map(footerGroup => h(TableFooterRow as never, { footerGroup, hasLeadingCell: canExpand }))),
       ]))

@@ -41,7 +41,7 @@
   }
   // Стрілка сортування — у відступі заголовка, місця в рядку не займає: інакше кожне
   // сортування розширювало б свою колонку й зсувало решту.
-  &__sort { position: absolute; margin-left: 2px; color: $color-accent; }
+  &__sort { position: absolute; margin-left: 1px; letter-spacing: 0; color: $color-accent; }
 
   &__row {
     position: relative;
@@ -165,7 +165,8 @@
 // лишається біля назви, а не біля підказки.
 // Номер ключа в мультисортировке — рядом со стрелкой в шапке.
 .t__sort-prio {
-  margin-left: 1px;
+  // Над вістрям стрілки: разом вони мають уміститись у відступ заголовка.
+  margin-left: -1px;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
 }

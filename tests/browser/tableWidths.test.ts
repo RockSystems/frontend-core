@@ -115,11 +115,15 @@ describe.each([['звичайна', false], ['віртуальна', true]])('%s
     stand = await mountTable({ isVirtual, columns })
     const before = stand.widths()
 
-    stand.state.sorting = [{ id: 'number', desc: true }]
-    stand.state.rows = trips(12).reverse()
-    await stand.settle()
+    // Одне сортування — стрілка, два — ще й номер.
+    for (const sorting of [[{ id: 'number', desc: true }], [{ id: 'driver', desc: true }, { id: 'number', desc: false }]]) {
+      stand.state.sorting = sorting
+      stand.state.rows = [...stand.state.rows].reverse()
+      await stand.settle()
 
-    expectSame(stand.widths(), before)
+      expectSame(stand.widths(), before)
+      expect(stand.cutValues()).toEqual([])
+    }
   })
 
   it('наступна порція рядків колонок не рухає', async () => {

@@ -61,11 +61,8 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
           @click.stop="item.column.toggleSorting(undefined, isMultiSort)"
         >
           {{ item.label }}
-          <!-- Місце під стрілку й номер є завжди: інакше сортування розширювало б колонку. -->
-          <span class="multi-sort-th__mark">
-            <template v-if="item.column.getIsSorted()">
-              {{ item.column.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown" class="multi-sort-th__prio">{{ item.column.getSortIndex() + 1 }}</sup>
-            </template>
+          <span v-if="item.column.getIsSorted()" class="multi-sort-th__mark">
+            {{ item.column.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown" class="multi-sort-th__prio">{{ item.column.getSortIndex() + 1 }}</sup>
           </span>
         </button>
       </template>
@@ -118,21 +115,22 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
     }
   }
 
-  // Стрілка нижчим рядком шапки стоїть між підписами, тож у відступ її не сховати, як у
-  // звичайного заголовка: тримаємо вузьке місце, а номер звисає над роздільником.
+  // Стрілка стає на місце роздільника, а в останнього підпису — у відступ комірки: свого місця
+  // не займає, тож сортування колонку не розширює.
+  &__btn--on + &__sep { visibility: hidden; }
+
   &__mark {
-    position: relative;
-    display: inline-block;
-    width: 7px;
-    text-align: left;
+    position: absolute;
     white-space: nowrap;
   }
 
+  // Номер — над вістрям стрілки, щоб не лягав на сусідній підпис.
   &__prio {
     position: absolute;
-    left: 100%;
-    margin-left: -1px;
-    font-size: 9px;
+    top: -5px;
+    left: 5px;
+    line-height: 1;
+    font-size: 8px;
     font-variant-numeric: tabular-nums;
   }
 }
