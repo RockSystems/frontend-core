@@ -175,14 +175,20 @@ describe('core boundaries', () => {
     expect(failures, 'Колір рахується функцією Sass: замініть на color-mix()').toEqual([])
   })
 
-  it('every component style hook (--ui-*) falls back to the current look', () => {
+  it('every CSS variable falls back to the current look', () => {
     // Проєкт, що не задає `--ui-*` (Rockwheel), має виглядати як раніше: кожна ручка — із
-    // запасним значенням, `var(--ui-card-radius, 12px)`, а не голе `var(--ui-card-radius)`.
+    // запасним значенням, `var(--ui-card-radius, 12px)`, а не голе `var(--ui-card-radius)`. Будь-яка
+    // інша змінна без нього — чиясь проєктна: де її немає, браузер відкидає все правило.
+    // Без запасного — лише свої (`--_*`) і ті, що ставить бібліотека: reka-ui, а в тостах vue-sonner.
     // Пресет сам задає свої змінні (`--ui-pastel-*`), йому запасне значення не потрібне.
+    const isGiven = (name: string, variable: string) =>
+      /^--(_|reka-)/.test(variable) || (name === 'src/styles/toast.scss' && ['--offset', '--lift'].includes(variable))
     const bare = styles.filter(({ name }) => !name.startsWith('src/styles/presets/')).flatMap(({ name, css }) =>
-      [...withoutComments(css).matchAll(/var\(\s*(--ui-[a-z-]+)\s*\)/g)].map(match => `${name}: ${match[1]}`),
+      [...withoutComments(css).matchAll(/var\(\s*(--[\w-]+)\s*\)/g)]
+        .filter(match => !isGiven(name, match[1]))
+        .map(match => `${name}: ${match[1]}`),
     )
 
-    expect(bare, 'Ручка без запасного значення змінить вигляд проєктів, що її не задають').toEqual([])
+    expect(bare, 'Дайте запасне значення з контракту токенів: проєкт може цієї змінної не мати').toEqual([])
   })
 })

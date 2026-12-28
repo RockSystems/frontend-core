@@ -24,7 +24,6 @@ const props = defineProps<{
    * інваріантна за T, а кличуть шапку з `h(MultiSortHeader, { table })`, де
    * вивести T нізвідки — і `Table<DriverStatRow>` не сходився з `Table<unknown>`.
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   table: Table<any>
   parts: ReadonlyArray<MultiSortPart>
   /** Клік додає ключ у стек, а не замінює його. Він же вмикає номери. */
@@ -62,13 +61,9 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
           @click.stop="item.column.toggleSorting(undefined, isMultiSort)"
         >
           {{ item.label }}
-          <span v-if="item.column.getIsSorted()">
-            {{ item.column.getIsSorted() === 'asc' ? '↑' : '↓' }}
+          <span v-if="item.column.getIsSorted()" class="multi-sort-th__mark">
+            {{ item.column.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown" class="multi-sort-th__prio">{{ item.column.getSortIndex() + 1 }}</sup>
           </span>
-          <sup
-            v-if="item.column.getIsSorted() && isPrioShown"
-            class="multi-sort-th__prio"
-          >{{ item.column.getSortIndex() + 1 }}</sup>
         </button>
       </template>
     </span>
@@ -76,6 +71,9 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
 </template>
 
 <style scoped lang="scss">
+// Обраний підпис жирний: міряємо одразу таким, щоб сортування не розширювало колонку.
+.t--measuring .multi-sort-th__btn { font-weight: 600; }
+
 .multi-sort-th {
   &__parts {
     display: block;
@@ -117,9 +115,22 @@ const isPrioShown = computed(() => props.table.getState().sorting.length > 1)
     }
   }
 
+  // Стрілка стає на місце роздільника, а в останнього підпису — у відступ комірки: свого місця
+  // не займає, тож сортування колонку не розширює.
+  &__btn--on + &__sep { visibility: hidden; }
+
+  &__mark {
+    position: absolute;
+    white-space: nowrap;
+  }
+
+  // Номер — над вістрям стрілки, щоб не лягав на сусідній підпис.
   &__prio {
-    margin-left: 1px;
-    font-size: 9px;
+    position: absolute;
+    top: -5px;
+    left: 5px;
+    line-height: 1;
+    font-size: 8px;
     font-variant-numeric: tabular-nums;
   }
 }

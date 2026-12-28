@@ -15,11 +15,15 @@ export interface TableTextView {
 
 const current = shallowRef<TableTextView | null>(null)
 
-/** Назва колонки комірки — заголовок вікна: та сама позиція в першому рядку шапки. */
+/**
+ * Назва колонки комірки — заголовок вікна: та сама позиція в першому рядку шапки. Позиція —
+ * за colspan: підсумок «Усього: 128» ліворуч займає кілька колонок.
+ */
 export function columnTitleOf(element: Element): string {
   const cell = element.closest('td')
-  const table = cell?.closest('table')
-  const head = table?.tHead?.rows[0]?.cells[cell?.cellIndex ?? -1]
+  const before = [...cell?.parentElement?.children ?? []].slice(0, cell?.cellIndex ?? 0) as HTMLTableCellElement[]
+  const position = before.reduce((sum, item) => sum + item.colSpan, 0)
+  const head = cell ? cell.closest('table')?.tHead?.rows[0]?.cells[position] : undefined
   return head?.querySelector('span')?.firstChild?.textContent?.trim() || head?.textContent?.trim() || ''
 }
 

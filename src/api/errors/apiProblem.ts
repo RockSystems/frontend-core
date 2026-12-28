@@ -31,14 +31,15 @@ export class ApiProblemHelper {
    *
    * `httpStatus` — запасний варіант для поля `status`: код у тілі й код
    * відповіді той самий, а от тіло по дорозі могли підрізати. Ознака «наше»
-   * лишається одна — `code`.
+   * лишається одна — `code`. Без нього розуміємо лише стандартну відмову
+   * перевірки Laravel: бек, що ще не на кодах, інакше губив би назву поля.
    */
   static parse(body: unknown, httpStatus: number): ApiProblem | null {
     if (typeof body !== 'object' || body === null) return null
 
     const { status, code, title, detail, errors } = body as Record<string, unknown>
 
-    if (typeof code !== 'string') return null
+    if (typeof code !== 'string') return ApiProblemHelper.laravelValidation(body as Record<string, unknown>, httpStatus)
 
     return {
       status: typeof status === 'number' ? status : httpStatus,
@@ -48,6 +49,29 @@ export class ApiProblemHelper {
       errors: Array.isArray(errors)
         ? errors.flatMap(entry => ApiProblemHelper.entry(entry) ?? [])
         : [],
+    }
+  }
+
+  /**
+   * `{ message, errors: { поле: [тексти] } }`: на поле один запис, з першим текстом. `message` не беремо:
+   * це перший текст із хвостом «(and 1 more error)», який без перекладу в проєкті англійський.
+   */
+  private static laravelValidation({ errors }: Record<string, unknown>, httpStatus: number): ApiProblem | null {
+    if (httpStatus !== 422 || typeof errors !== 'object' || errors === null || Array.isArray(errors)) return null
+
+    const entries = Object.entries(errors).flatMap(([field, texts]): ApiProblemEntry[] => {
+      const detail: unknown = Array.isArray(texts) ? texts[0] : undefined
+
+      return typeof detail === 'string' ? [{ code: 'VALIDATION_FAILED', field, detail }] : []
+    })
+    if (entries.length === 0) return null
+
+    return {
+      status: httpStatus,
+      code: 'VALIDATION_FAILED',
+      title: 'VALIDATION_FAILED',
+      detail: entries[0].detail,
+      errors: entries,
     }
   }
 

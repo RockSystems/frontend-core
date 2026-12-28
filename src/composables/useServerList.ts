@@ -17,6 +17,8 @@
 //   `filters.setSearch`, а в запит іде відставлений `filters.search`;
 // • пара `sortBy` / `sortDirection` → `filters.setSort(by, dir)` (useServerTable);
 // • пара `managerIds` / `isWithoutManager` взаємовиключна (useManagerFilter).
+//
+// Що бачить людина після збою, без мережі, опівночі чи на іншій сторінці — docs/lists.md.
 
 import {
   useInfiniteQuery,
@@ -25,9 +27,14 @@ import {
   type QueryKey,
   type UseInfiniteQueryOptions,
 } from '@tanstack/vue-query'
-import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useDocumentVisibility } from '@vueuse/core'
+import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useDebouncedFilter, useManagerFilter, useSortState } from './useFilterState'
 import { useHandleError } from '../errors/useHandleError'
+import { DateHelper } from '../helpers/date.helper'
+import type { Period } from '../helpers/period.helper'
+import { PeriodPresetsHelper } from '../helpers/periodPresets.helper'
+import { LOAD_MORE_RETRY_MS } from '../lib/timings'
 import type { SortDirection } from './useServerTable'
 
 /** Поля схеми, якими керує сам список, а не фільтри. */
@@ -126,7 +133,7 @@ export function useServerInfiniteList<
   TDebounced extends TextKeys<TState> = never,
   TDefaults extends FilterKeys<TState> = never,
 >(config: ServerInfiniteListConfig<TState, TParams, TResponse, TRow, TDebounced, TDefaults>) {
-  const { filters, state, params, load } = useListState(config)
+  const { filters, chosen, state, params, load, refreshToday, applyDrafts, discardDrafts } = useListState(config)
 
   // Сторінки в адресі немає: посилання завжди відкриває список з початку.
   function syncUrl(): void {
@@ -143,11 +150,33 @@ export function useServerInfiniteList<
     load(config.fromUrl ? config.fromUrl(config.url.read()) : config.url.read())
   }
 
-  watch(state, syncUrl, { deep: true })
+  const { data: rows, query } = useInfiniteRows(config, params)
+  const isShown = ref(false)
 
-  const { data, query } = useInfiniteRows(config, params)
+  // Адреса належить сторінці, яка на екрані: стор живе й після переходу, і його запис поставив би
+  // свої фільтри в чужу адресу. Стежимо за тим, що обрала людина, а не за датами: нові дати того
+  // самого відносного періоду адреси не міняють, у ній код.
+  watch(chosen, () => { if (isShown.value) syncUrl() }, { deep: true })
 
-  return { filters, data, syncUrl, readUrl, state, params, query }
+  const data = {
+    ...rows,
+    /**
+     * Таблиця на екрані чи ні: кличе її onMounted / onUnmounted. Адреси показ не пише: таблиця
+     * монтується раніше за сторінку, і запис затер би фільтри з посилання, які та ще не прочитала.
+     */
+    setShown: (next: boolean): void => {
+      isShown.value = next
+      if (next) refreshToday()
+      else discardDrafts()
+      rows.setShown(next)
+    },
+  }
+
+  // Повернулись у вкладку, відкриту з учора. Опівночі самі нічого не міняємо: перезапит прокрутив
+  // би таблицю на початок під руками в людини.
+  watch(useDocumentVisibility(), (visibility) => { if (visibility === 'visible' && isShown.value) refreshToday() })
+
+  return { filters, data, syncUrl, readUrl, applyDrafts, state, params, query }
 }
 
 /**
@@ -167,13 +196,21 @@ export function useInfiniteRows<TParams, TResponse, TRow = RowOf<TResponse>>(
   // картці водія, і кожна зміна там перезапитувала б усі прогорнуті порції у фоні.
   // Вимкнений — неактивний: інвалідація лише позначає його й обрізає до першої порції.
   const isShown = ref(false)
+  const isEnabled = computed(() => isShown.value && toValue(config.enabled) !== false)
 
   const query = useInfiniteQuery(() => ({
     ...config.query(params.value),
-    enabled: isShown.value && toValue(config.enabled) !== false,
+    enabled: isEnabled.value,
   }) as unknown as UseInfiniteQueryOptions<TResponse, Error, InfiniteData<TResponse, unknown>, QueryKey, unknown>)
 
-  watch(query.error, (error) => { if (error) handleError(error) })
+  // Наступну порцію список повторює сам, і тост на кожну спробу вискакував би щохвилини над людиною,
+  // яка нічого не робить. Про збій кажемо раз: удруге — коли порція вже приходила чи просила людина.
+  let isFailureTold = false
+  watch(query.error, (error) => {
+    const isNextPage = query.isFetchNextPageError.value
+    if (error && !(isNextPage && isFailureTold)) handleError(error)
+    isFailureTold = isNextPage
+  })
 
   const rowsOf = (response: TResponse): readonly TRow[] =>
     (config.rows ? config.rows(response) : (response as { data?: readonly TRow[] }).data) ?? []
@@ -201,6 +238,46 @@ export function useInfiniteRows<TParams, TResponse, TRow = RowOf<TResponse>>(
 
   const first = computed(() => query.data.value?.pages[0])
 
+  // Відповіді на цю вибірку ще немає: на екрані порожньо або рядки минулої. Без мережі запит стоїть
+  // на паузі й `isFetching` каже «ні», тож старі рядки видавали себе за нові. Вимкнений запит
+  // нічого не чекає: інакше рядки лишились би притіненими назавжди.
+  const isAwaited = computed(() => isEnabled.value && (query.isPending.value || query.isPlaceholderData.value))
+  const isLoading = computed(() => query.isFetching.value || isAwaited.value)
+
+  const canLoadMore = (): boolean =>
+    isEnabled.value && query.hasNextPage.value && !query.isFetching.value && !query.isPaused.value
+
+  /** Збої наступної порції підряд: скільки їх і коли був останній. */
+  const failed = { count: 0, at: 0 }
+
+  /** Чи чекати зі спробою. Просять щомиті, доки кінець списку на екрані, — без пауз це сотні запитів. */
+  function isPausedAfterFailure(): boolean {
+    if (!query.isFetchNextPageError.value) {
+      failed.count = failed.at = 0
+      return false
+    }
+    if (failed.at !== query.errorUpdatedAt.value) {
+      failed.at = query.errorUpdatedAt.value
+      failed.count++
+    }
+
+    const pause = LOAD_MORE_RETRY_MS[Math.min(failed.count, LOAD_MORE_RETRY_MS.length) - 1]
+    return document.hidden || Date.now() < failed.at + pause
+  }
+
+  /** Порцію просить людина: чекати нема чого, і про новий збій вона має почути. */
+  function retryMore(): void {
+    if (!canLoadMore()) return
+    isFailureTold = false
+    void query.fetchNextPage()
+  }
+
+  function loadMore(): void {
+    // Кнопка проєкту кличе те саме, що прокрутка й таймери; паузи — лише для них.
+    if (window.event?.type === 'click') return retryMore()
+    if (canLoadMore() && !isPausedAfterFailure()) void query.fetchNextPage()
+  }
+
   const data = {
     rows,
     /** Скільки всього за фільтром; null — перша порція ще не приїхала. */
@@ -214,21 +291,30 @@ export function useInfiniteRows<TParams, TResponse, TRow = RowOf<TResponse>>(
 
       return page.meta?.total ?? page.total ?? 0
     }),
-    /** Іде будь-який запит, і наступна порція теж. */
-    isLoading: query.isFetching,
+    /** Іде будь-який запит, і наступна порція теж; без мережі — чекаємо на неї. */
+    isLoading,
     isLoadingMore: query.isFetchingNextPage,
     /**
      * Вибірку перечитують (інший фільтр, оновлення після дії): рядки на екрані
      * застаріли — їх і притінює `TableBodyRow`. Наступна порція — не те: уже
      * завантажені рядки свіжі, і блимати ними нема чого.
      */
-    isRefreshing: computed(() => query.isFetching.value && !query.isFetchingNextPage.value),
+    isRefreshing: computed(() => isLoading.value && !query.isFetchingNextPage.value),
     hasMore: query.hasNextPage,
-    isError: query.isError,
-    /** Наступна порція, якщо є і жоден запит зараз не йде (посеред іншого її проігнорують). */
-    loadMore: (): void => {
-      if (query.hasNextPage.value && !query.isFetching.value) void query.fetchNextPage()
-    },
+    /**
+     * Вибірку не прочитано, показати нічого. Збій наступної порції чи перечитування сюди не
+     * входить: рядки є, а екрани за цим прапорцем міняють їх на «не вдалося».
+     */
+    isError: computed(() => query.isError.value && query.data.value === undefined),
+    /** Наступна порція не прийшла; рядки лишились. Для кнопки `retryMore` у підвалі таблиці. */
+    isLoadMoreFailed: computed(() => query.isFetchNextPageError.value && !query.isFetching.value),
+    /**
+     * Наступна порція, якщо є і жоден запит зараз не йде (посеред іншого її проігнорують).
+     * Кличуть скільки завгодно: після збою спроби йдуть із паузами LOAD_MORE_RETRY_MS.
+     */
+    loadMore,
+    /** «Повторити» наступну порцію зараз, без паузи. */
+    retryMore,
     /** Таблиця на екрані чи ні: кличе її onMounted / onUnmounted. */
     setShown: (next: boolean): void => { isShown.value = next },
     /** «Повторити» в картці таблиці після помилки. */
@@ -251,9 +337,18 @@ function useListState<
   const initial = config.fromUrl ? config.fromUrl(config.url.read()) : config.url.read()
   const debounced = new Set<string>(config.debounced ?? [])
 
+  // День, на який пораховані відносні періоди («останні 30 днів»). Стор живе довше за добу, тож без
+  // нього список назавжди лишався б на датах першого відкриття.
+  const today = ref(DateHelper.toJSONDate(new Date()))
+  const refreshToday = (): void => { today.value = DateHelper.toJSONDate(new Date()) }
+
   // === стан фільтрів зі схеми =============================================
+  // `values` бачать таблиця й запит, `choices` — обране людиною: різняться лише датами
+  // відносного періоду.
   const values: Record<string, Ref<unknown>> = {}
+  const choices: Record<string, Ref<unknown>> = {}
   const drafts: Record<string, Ref<string>> = {}
+  const pending: Array<{ flush: () => void; discard: () => void }> = []
   const setters: Record<string, (next: never) => void> = {}
 
   const fields = Object.keys(initial).filter(key => key !== 'page' && key !== 'sortBy' && key !== 'sortDirection')
@@ -267,15 +362,24 @@ function useListState<
     const setterName = `set${capitalize(stripIs(field))}`
 
     if (debounced.has(field)) {
-      const { committed, draft } = useDebouncedFilter(String(start ?? ''))
+      const { committed, draft, flush, discard } = useDebouncedFilter(String(start ?? ''))
       values[field] = committed
       drafts[`${field}Draft`] = draft
+      pending.push({ flush, discard })
       setters[setterName] = (next: never) => { draft.value = next }
 
       continue
     }
 
-    const value = ref(start)
+    const choice = ref(start)
+    const value = computed({
+      get: () => {
+        void today.value
+        return isPeriod(choice.value) ? PeriodPresetsHelper.onToday(choice.value) : choice.value
+      },
+      set: (next) => { choice.value = next },
+    })
+    choices[field] = choice
     values[field] = value
     setters[setterName] = (next: never) => { value.value = next }
   }
@@ -302,11 +406,15 @@ function useListState<
   const blank = config.fromUrl ? config.fromUrl(config.url.blank()) : config.url.blank()
   const kept = new Set<string>([...SORT_FIELDS, ...(config.keep ?? [])])
   const resettable = Object.keys(values).filter(field => !kept.has(field))
-  const clean: Record<string, unknown> = {}
-  for (const field of resettable) {
-    const fallback = (config.defaults as Record<string, (() => unknown) | undefined> | undefined)?.[field]
-    clean[field] = blank[field] ?? fallback?.() ?? blank[field]
+  const cleanState = (): Record<string, unknown> => {
+    const defaults = config.defaults as Record<string, (() => unknown) | undefined> | undefined
+
+    return Object.fromEntries(resettable.map(field => [field, blank[field] ?? defaults?.[field]?.() ?? blank[field]]))
   }
+  // Рахуємо разом зі станом (адреса, скидання), а не щодня: місяць чи дати за замовчуванням у списку
+  // лишаються, і новий чистий стан назвав би їх фільтром, якого ніхто не ставив. Пресету це не
+  // шкодить: його порівнюємо за кодом.
+  const clean = shallowRef(cleanState())
 
   // Через toUrl: поле, яке зараз нічого не значить (період у черзі звірки), не
   // має вмикати кнопку, якої не видно за що натискати.
@@ -314,14 +422,15 @@ function useListState<
     const shown = (next: Record<string, unknown>) =>
       (config.toUrl ? config.toUrl({ ...next, page: 1 } as unknown as TState) : next) as Record<string, unknown>
     const now = shown(state.value)
-    const base = shown({ ...state.value, ...clean })
+    const base = shown({ ...state.value, ...clean.value })
 
     return resettable.some(field => comparable(now[field]) !== comparable(base[field]))
   })
 
   function reset(): void {
+    clean.value = cleanState()
     for (const field of resettable) {
-      const next = structuredClone(clean[field])
+      const next = structuredClone(clean.value[field])
       // Чернетку теж: інакше дебаунс за пів секунди повернув би старий пошук.
       const draft = drafts[`${field}Draft`]
       if (draft) draft.value = next as string
@@ -331,6 +440,7 @@ function useListState<
 
   /** Увесь стан з прочитаної адреси: чого в ній немає — з `defaults`, як при першому відкритті. */
   function load(next: TState): void {
+    clean.value = cleanState()
     for (const field of Object.keys(values)) {
       const fallback = (config.defaults as Record<string, (() => unknown) | undefined> | undefined)?.[field]
       const value = structuredClone(next[field] ?? fallback?.() ?? next[field])
@@ -341,24 +451,44 @@ function useListState<
   }
 
   /** Знімок відставлених значень — те, що йде в запит і в адресу. */
-  const state = computed(() => {
-    const snapshot: Record<string, unknown> = {}
-    for (const [field, value] of Object.entries(values)) snapshot[field] = value.value
-    return snapshot as Omit<WithDefaults<TState, TDefaults>, Reserved>
-  })
+  const state = computed(() => snapshot(values) as Omit<WithDefaults<TState, TDefaults>, Reserved>)
+  const chosen = computed(() => snapshot({ ...values, ...choices }))
 
   const params = computed(() => config.params(state.value))
 
+  /**
+   * Параметри разом із щойно набраним пошуком — для вивантаження й масових дій: пошук чекає на
+   * паузу в наборі, і `params` ще секунду тримали б старий фільтр під новим текстом у полі.
+   */
+  function applyDrafts(): TParams {
+    pending.forEach(({ flush }) => flush())
+    return params.value
+  }
+
+  /** Набране, але не застосоване — назад до застосованого. */
+  function discardDrafts(): void {
+    pending.forEach(({ discard }) => discard())
+  }
+
   const filters = { ...values, ...drafts, ...setters, isFiltered, reset } as unknown as ListFilters<WithDefaults<TState, TDefaults>, TDebounced>
 
-  return { initial, filters, state, params, load }
+  return { filters, chosen, state, params, load, refreshToday, applyDrafts, discardDrafts }
+}
+
+function snapshot(fields: Record<string, Ref<unknown>>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, value.value]))
+}
+
+function isPeriod(value: unknown): value is Period {
+  return value !== null && typeof value === 'object' && 'from' in value && 'to' in value
 }
 
 /** Сортування — не фільтр: скидання його не чіпає. */
 const SORT_FIELDS = ['sortBy', 'sortDirection', 'sort'] as const
 
-/** Рядок для порівняння зі станом: порядок вибраних опцій і ключів не важить. */
+/** Рядок для порівняння зі станом: порядок вибраних опцій і ключів не важить, відносний період — за кодом. */
 function comparable(value: unknown): string {
+  if (isPeriod(value) && value.preset) return value.preset
   if (Array.isArray(value)) return JSON.stringify(value.map(item => comparable(item)).sort())
   if (value !== null && typeof value === 'object') {
     return JSON.stringify(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))

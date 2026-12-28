@@ -9,7 +9,7 @@
 //   3. тіло взагалі не наше (проксі, обрив) → загальний текст.
 
 import { AppError } from '../api/errors'
-import { type ApiProblem, ApiProblemHelper } from '../api/errors/apiProblem'
+import { type ApiProblem, type ApiProblemEntry, ApiProblemHelper } from '../api/errors/apiProblem'
 import { SharedConfig } from '../config'
 
 const VALIDATION_FAILED = 'VALIDATION_FAILED'
@@ -79,22 +79,29 @@ export class ApiErrorHelper {
   private static byProblem(problem: ApiProblem | null): string | undefined {
     if (problem === null) return undefined
 
-    const { rule, showDetail } = texts()
+    const { showDetail } = texts()
     // Прикладний код точніший за запис валідації, навіть якщо стоїть не першим.
     const entry = problem.errors.find(item => item.code !== VALIDATION_FAILED) ?? ApiProblemHelper.primary(problem)
 
-    if (entry?.code === VALIDATION_FAILED && problem.errors.length === 1) return rule(entry)
+    if (entry?.code === VALIDATION_FAILED && problem.errors.length === 1) return ApiErrorHelper.ruleText(entry)
 
     return ApiErrorHelper.textFor(entry?.code, entry?.meta)
       ?? ApiErrorHelper.textFor(problem.code, undefined)
       ?? (showDetail ? problem.detail : undefined)
   }
 
+  /** Правило бек не назвав, а його тексти проєкт показує (`showDetail`) — текст бека точніший за загальний. */
+  private static ruleText(entry: ApiProblemEntry): string {
+    const { rule, showDetail } = texts()
+
+    return showDetail && entry.detail !== undefined && entry.meta?.rule === undefined ? entry.detail : rule(entry)
+  }
+
   /** Помилки полів: `{ шлях поля → текст }`, у такому вигляді їх приймає `setErrors` vee-validate. */
   private static fieldErrors(problem: ApiProblem | null): Record<string, string> {
     if (problem === null) return {}
 
-    const { rule, fallback, fieldsOf } = texts()
+    const { fallback, fieldsOf } = texts()
     const result: Record<string, string> = {}
 
     for (const entry of problem.errors) {
@@ -104,7 +111,7 @@ export class ApiErrorHelper {
         if (field in result) continue
 
         result[field] = entry.code === VALIDATION_FAILED
-          ? rule({ ...entry, field })
+          ? ApiErrorHelper.ruleText({ ...entry, field })
           : ApiErrorHelper.textFor(entry.code, entry.meta) ?? fallback
       }
     }
@@ -127,7 +134,8 @@ export class ApiErrorHelper {
    * пропускає (`fitsForm` + `FormErrorScope`); помилку форми в цілому показує тост.
    *
    * Поля бека — імена запиту (`payment_date`), у форми свої (`month`). Шлях перекладається:
-   * точний збіг → camelCase → `map` → `SharedConfig.errors.resolveField`.
+   * точний збіг → camelCase → `map` → рядок масиву (`parts.0.rate` → `parts[0].rate`) →
+   * `SharedConfig.errors.resolveField`.
    *
    * @param form `setErrors` + `fieldPaths` з `useMyForm`
    * @param map  поле бека → поле форми, лише для змістовних перейменувань
@@ -174,7 +182,15 @@ export class ApiErrorHelper {
 
   /** `undefined` — такого поля у формі немає. */
   private static formPath(path: string, fieldPaths: readonly string[], map: Record<string, string>): string | undefined {
-    const candidates = [path, ApiErrorHelper.toCamel(path), map[path], texts().resolveField?.(path, fieldPaths)]
+    const camel = ApiErrorHelper.toCamel(path)
+    const candidates = [
+      path,
+      camel,
+      map[path],
+      ApiErrorHelper.toRow(path),
+      ApiErrorHelper.toRow(camel),
+      texts().resolveField?.(path, fieldPaths),
+    ]
 
     return candidates.find((candidate): candidate is string =>
       candidate !== undefined && fieldPaths.includes(candidate))
@@ -183,6 +199,11 @@ export class ApiErrorHelper {
   /** `license_plate` → `licensePlate`: більшість розбіжностей рівно така. */
   private static toCamel(path: string): string {
     return path.replace(/_([a-z0-9])/gu, (_, char: string) => char.toUpperCase())
+  }
+
+  /** `parts.0.rate` → `parts[0].rate`: номер рядка бек пише через крапку, форма — в дужках. */
+  private static toRow(path: string): string {
+    return path.replace(/\.(\d+)(?=\.|$)/gu, '[$1]')
   }
 
   /** `undefined` — коду немає в словнику: запасний варіант обирає той, хто знає контекст. */

@@ -1,10 +1,12 @@
 import {toTypedSchema} from "@vee-validate/zod";
-import {FormOptions, useForm} from 'vee-validate';
-import {computed, watch} from 'vue';
+import {FormOptions, type PrivateFormContext, type TypedSchemaError, useForm} from 'vee-validate';
+import {computed, getCurrentInstance, provide, toValue, watch} from 'vue';
 import {SharedConfig} from "../config";
 import {z} from 'zod';
+import {HiddenFieldPath} from "../errors/hiddenFieldPath";
 import {FormHelper, PathInto} from "../helpers/form.helper";
 import {useModalCloseBlocker, useModalDirtyGuard} from "../plugins/modals.plugin";
+import {MountedFields, MountedFieldsKey} from "./useFormField";
 
 /** Скільки чекаємо відповіді, не даючи закрити вікно. Звичайне збереження швидше, а завислий сервер не має людину замикати. */
 const SAVING_LOCK_MS = 5000;
@@ -29,14 +31,56 @@ export function useMyForm<T extends z.ZodTypeAny>(schema: T, config: UseMyFormCo
         ? Object.keys(schema.shape as Record<string, unknown>)
         : [];
 
+    const mountedFields = new MountedFields();
+    if (getCurrentInstance()) provide(MountedFieldsKey, mountedFields);
+
+    const typedSchema = toTypedSchema(
+        extendValidation ? extendValidation(schema, fNames) : schema
+    );
+
     const formContext = useForm({
+        // Поле, сховане `v-if`, лишає своє значення. Без цього воно зникало з форми, схема
+        // відмовляла через поле, якого на екрані немає, і «Зберегти» мовчки нічого не робило.
+        keepValuesOnUnmount: true,
         ...formOptions,
-        validationSchema: toTypedSchema(
-            extendValidation ? extendValidation(schema, fNames) : schema
-        ),
+        validationSchema: {
+            ...typedSchema,
+            parse: async (values, context) => {
+                const result = await typedSchema.parse(values, context);
+
+                return {...result, errors: underOwnFields(withUnfinished(result.errors))};
+            },
+        },
     });
 
     const {meta, isSubmitting} = formContext;
+
+    /**
+     * Недописана дата — помилка її поля: у формі лишилось старе або порожнє значення, і
+     * збереглось би воно, а не те, що людина бачить. Інші помилки цього поля — про старе.
+     * Поки в полі ще набирають, про нього мовчимо: текст блимав би на кожній стертій цифрі.
+     */
+    function withUnfinished(errors: TypedSchemaError[]): TypedSchemaError[] {
+        const fields = mountedFields.unfinished;
+        const isUnfinished = (path?: string) => fields.some(({paths}) => path && paths.includes(path));
+        const {dateUnfinished, required} = SharedConfig.get().labels;
+
+        return [
+            ...errors.filter(({path}) => !isUnfinished(path)),
+            ...fields
+                .filter(({isFocused}) => !isFocused || isSubmitting.value)
+                .flatMap(({paths}) => paths.map(path => ({path, errors: [dateUnfinished ?? required]}))),
+        ];
+    }
+
+    function underOwnFields(errors: TypedSchemaError[]): TypedSchemaError[] {
+        // Список полів vee-validate у своїх типах ховає, хоч і віддає.
+        const states = (formContext as unknown as PrivateFormContext).getAllPathStates();
+        const shown = states.map(({path}) => String(toValue(path)));
+
+        return errors.map(error => error.path ? {...error, path: HiddenFieldPath.mark(error.path, shown)} : error);
+    }
+
     // «Форма зайнята» = йде сабміт, а НЕ «невалідна» і не «перевіряється».
     // handleSubmit піднімає isSubmitting ще до колбека і сам чекає валідацію.
     // meta.pending сюди не беремо: поле перевіряється на blur, тобто саме тоді,
@@ -60,6 +104,7 @@ export function useMyForm<T extends z.ZodTypeAny>(schema: T, config: UseMyFormCo
         ...formContext,
         fNames,
         fieldPaths,
+        mountedFields,
         isBusy,
     };
 }

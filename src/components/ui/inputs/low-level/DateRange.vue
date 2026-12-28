@@ -17,7 +17,11 @@ export interface DateRangeProps {
   isInclusive?: boolean;
 }
 
-const props = withDefaults(defineProps<DateRangeProps>(), {
+const props = withDefaults(defineProps<DateRangeProps & {
+  /** У якій із дат помилка: туди форма ставить курсор. */
+  startInvalid?: boolean;
+  endInvalid?: boolean;
+}>(), {
   startLabel: () => SharedConfig.get().labels.dateFrom,
   endLabel: () => SharedConfig.get().labels.dateTo,
   isInclusive: false,
@@ -62,6 +66,7 @@ const endValue = computed({
       <input class="input__field"
              type="date"
              v-model="startValue"
+             :aria-invalid="startInvalid || undefined"
              @blur="$emit('blur')"
       >
     </label>
@@ -70,6 +75,7 @@ const endValue = computed({
       <input class="input__field"
              type="date"
              v-model="endValue"
+             :aria-invalid="endInvalid || undefined"
              @blur="$emit('blur')"
       >
     </label>

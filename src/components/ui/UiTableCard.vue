@@ -92,6 +92,11 @@ useResizeObserver(tableEl, () => {
 // краю картки, — бо ховаються колонки саме під ними. Міряємо по рядку шапки. Знизу тінь
 // закінчується над горизонтальною смугою прокрутки, а не лягає на неї.
 const edgeInsets = ref({ left: 0, right: 0, bottom: 0 })
+// Плашка «скинути ширину» межі останньої колонки не накриває: стоїть ліворуч від неї, де б та не
+// була, — на краю картки чи трохи раніше, якщо таблицю звузили руками.
+const CAP_WIDTH = 36
+const HANDLE_WIDTH = 8
+const capRight = ref(HANDLE_WIDTH)
 function measureInsets(): void {
   const el = scrollEl.value
   const row = el?.querySelector('thead tr') ?? el?.querySelector('tr')
@@ -108,14 +113,17 @@ function measureInsets(): void {
       if (style.right !== 'auto') right = Math.max(right, box.right - rect.left)
     }
   }
+  const blank = el && tableEl.value ? el.clientWidth - tableEl.value.offsetWidth : 0
+  capRight.value = HANDLE_WIDTH + (blank > 0 && blank < CAP_WIDTH + HANDLE_WIDTH ? blank : 0)
+
   const prev = edgeInsets.value
   if (prev.left !== left || prev.right !== right || prev.bottom !== bottom) edgeInsets.value = { left, right, bottom }
 }
+// Лише знайти таблицю: міряють спостерігачі розмірів вище. Замір після кожного рендера
+// перечитував стилі всієї шапки на кожному кроці прокрутки віртуальної таблиці.
 function trackTable(): void {
   const table = scrollEl.value?.querySelector('table') ?? null
   if (table !== tableEl.value) tableEl.value = table
-  measureEdges()
-  measureInsets()
 }
 onMounted(trackTable)
 onUpdated(trackTable)
@@ -162,10 +170,12 @@ onUpdated(trackTable)
       :style="{ right: `${edgeInsets.right}px`, bottom: `${edgeInsets.bottom}px` }"
       aria-hidden="true"
     />
-    <div ref="scroll" class="ui-table-card__scroll">
+    <!-- data-scroll-y — вниз гортається тут: useTableWidths тримає в колонках місце під смугу. -->
+    <div ref="scroll" class="ui-table-card__scroll" :data-scroll-y="!isFitContent || undefined">
       <div v-if="widths?.hasOwn.value" class="ui-table-card__corner">
         <UiIconButton
           class="ui-table-card__cap"
+          :style="{ right: `${capRight}px`, width: `${CAP_WIDTH}px` }"
           variant="ghost"
           tone="muted"
           :aria-label="widthsResetLabel"
@@ -241,8 +251,6 @@ onUpdated(trackTable)
   &__corner &__cap {
     position: absolute;
     top: 0;
-    right: 0;
-    width: 40px;
     height: var(--t-head-h, 36px);
     padding-left: 12px;
     border-bottom: 1px solid $color-border;

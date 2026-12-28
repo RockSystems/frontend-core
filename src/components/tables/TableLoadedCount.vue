@@ -4,7 +4,7 @@
 // а без підсумків — підвалом картки (TableLoadedFooter). Окремий рядок під
 // підсумками лише забирав би висоту в таблиці.
 
-import { Loader2 } from '@lucide/vue'
+import { Loader2, RotateCw } from '@lucide/vue'
 import { SharedConfig } from '../../config'
 import { NumberHelper } from '../../helpers/number.helper'
 
@@ -17,7 +17,13 @@ defineProps<{
   loaded: number
   total: number | null
   isLoadingMore: boolean
+  /**
+   * Наступна порція не прийшла (`data.isLoadMoreFailed`): на місці спінера — «Повторити» (@retry).
+   * Лише значок: текст у комірці підсумку розширив би колонку.
+   */
+  isLoadMoreFailed?: boolean
 }>()
+defineEmits<{ retry: [] }>()
 const { labels } = SharedConfig.get()
 const formatNumber = SharedConfig.get().formatNumber ?? NumberHelper.format
 </script>
@@ -31,6 +37,16 @@ const formatNumber = SharedConfig.get().formatNumber ?? NumberHelper.format
       <span class="tlc__loaded">{{ labels.tableShownShort(formatNumber(loaded)) }}</span>
     </template>
     <Loader2 v-if="isLoadingMore" :size="13" class="tlc__spinner" :aria-label="labels.tableLoadingMore" />
+    <button
+      v-else-if="isLoadMoreFailed"
+      type="button"
+      class="tlc__retry"
+      :title="`${labels.loadFailed}. ${labels.retry}`"
+      :aria-label="`${labels.loadFailed}. ${labels.retry}`"
+      @click="$emit('retry')"
+    >
+      <RotateCw :size="13" />
+    </button>
   </span>
 </template>
 
@@ -56,6 +72,16 @@ const formatNumber = SharedConfig.get().formatNumber ?? NumberHelper.format
     align-self: center;
     color: $color-muted;
     animation: tlc-spin 0.9s linear infinite;
+  }
+
+  &__retry {
+    display: inline-flex;
+    align-self: center;
+    padding: 0;
+    border: none;
+    background: none;
+    color: $color-danger-ink;
+    cursor: pointer;
   }
 }
 

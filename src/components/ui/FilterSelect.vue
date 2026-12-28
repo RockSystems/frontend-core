@@ -57,6 +57,9 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   // Обрані ВСІ опції → на кнопці знову placeholder (галочки в списку лишаються).
   placeholderWhenAll?: boolean
+  // Назва обраного (першого з обраних), яку місце виклику вже знає, — доки її не дав список чи
+  // fetchById: рядок таблиці несе назву разом з id, а довідник приходить пізніше.
+  valueLabel?: string
 }>(), { options: () => [] })
 
 const emit = defineEmits<{
@@ -159,6 +162,9 @@ watch(isOpen, (open) => {
 })
 onScopeDispose(() => clearTimeout(searchTimer))
 
+// Назви ще немає: сирий id людині нічого не каже, а placeholder («Без міста») збрехав би.
+const UNKNOWN_LABEL = '…'
+
 // Підпис на кнопці: один обраний — його лейбл, кілька — перший + лічильник.
 // Перелічувати всі підряд немає сенсу: кнопка розтягнеться так само, як чипи.
 const triggerLabel = computed<string>(() => {
@@ -166,7 +172,7 @@ const triggerLabel = computed<string>(() => {
   if (props.placeholderWhenAll && props.modelValue.length === props.options.length) return props.placeholder
 
   const firstOpt = optionOf(props.modelValue[0])
-  const first = firstOpt?.short ?? firstOpt?.label ?? String(props.modelValue[0])
+  const first = firstOpt?.short ?? firstOpt?.label ?? props.valueLabel ?? UNKNOWN_LABEL
   if (props.modelValue.length === 1) return first
 
   return `${first} +${props.modelValue.length - 1}`

@@ -6,11 +6,19 @@
 // щоб висоту брати справжню, а не оцінку. Ширини колонок — useTableWidths.
 
 import { useVirtualizer } from '@tanstack/vue-virtual'
-import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useTableWidths } from './useTableWidths'
 /** Те, що потрібно від стора нескінченного списку. */
 export interface InfiniteListStore {
-  data: { isLoading: boolean; loadMore(): void; setShown(isShown: boolean): void }
+  data: {
+    isLoading: boolean
+    /** Вибірку перечитують: на екрані поки що старі рядки. */
+    isRefreshing?: boolean
+    /** Завантажено не все; не задано — невідомо. */
+    hasMore?: boolean
+    loadMore(): void
+    setShown(isShown: boolean): void
+  }
   /** Параметри вибірки: інші — прокрутка на початок. */
   params: unknown
 }
@@ -19,6 +27,8 @@ export interface InfiniteListStore {
 const DEFAULT_ESTIMATE = 64
 /** За скільки рядків до кінця просимо наступну порцію: щоб не впиратися в порожнечу. */
 const PREFETCH_ROWS = 30
+/** Як часто нагадуємо списку, що його кінець на екрані. */
+const ASK_AGAIN_MS = 1000
 /** Звичайний запас рядків над і під видимими. */
 const OVERSCAN = 8
 /** Запас для першого заміру ширин: з видимими виходить близько 50 рядків. */
@@ -78,27 +88,56 @@ export function useVirtualTable(options: {
 
   // Дійшли до кінця завантаженого — наступна порція. І коли закінчився запит:
   // просьба посеред іншого ігнорується, а індекс уже не зміниться — список застряг би.
-  watch([() => items.value.at(-1)?.index, () => list.data.isLoading], ([lastIndex, isLoading]) => {
-    if (!isLoading && lastIndex !== undefined && lastIndex >= options.rows().length - PREFETCH_ROWS) list.data.loadMore()
-  })
+  // Доки кінець на екрані, просимо й далі: після збою список бере порцію не одразу, а з паузою
+  // (useInfiniteRows), і коли саме — вирішує він.
+  let askTimer: ReturnType<typeof setTimeout> | undefined
+  function askMore(): void {
+    clearTimeout(askTimer)
+    const lastIndex = items.value.at(-1)?.index
+    if (list.data.isLoading || lastIndex === undefined || lastIndex < options.rows().length - PREFETCH_ROWS) return
 
-  // Інша вибірка (фільтр, пошук, сортування) — з першого рядка, а не з місця в старій.
-  watch(() => list.params, () => virtualizer.value.scrollToOffset(0), { deep: true })
+    list.data.loadMore()
+    if (list.data.hasMore !== false) askTimer = setTimeout(askMore, ASK_AGAIN_MS)
+  }
+  watch([() => items.value.at(-1)?.index, () => list.data.isLoading], askMore)
+  onUnmounted(() => clearTimeout(askTimer))
 
-  // Ширини колонок — спільне правило всіх таблиць (useTableWidths). Віртуальній
-  // міряти лише тоді, коли запас рядків уже намальований (рядки несуть data-index):
-  // інакше замір пішов би по видимих. data-index буває й на самому tbody (рядок із
-  // розкриттям — свій tbody): без `tbody[data-index]` такі таблиці не заморожувались.
-  const { isFrozen } = useTableWidths({
+  // Інша вибірка (фільтр, пошук, сортування) — з першого рядка, а не з місця в старій. І коли
+  // прийде відповідь: поки чекали, могли прокрутити старі рядки.
+  const isNewSelection = ref(false)
+  const isFetching = () => list.data.isRefreshing ?? list.data.isLoading
+  watch(() => list.params, () => {
+    isNewSelection.value = true
+    virtualizer.value.scrollToOffset(0)
+    // Запиту не буде: ці рядки вже є.
+    void nextTick(() => { if (!isFetching()) isNewSelection.value = false })
+  }, { deep: true })
+
+  // Ширини колонок — спільне правило всіх таблиць (useTableWidths).
+  const { isMeasured } = useTableWidths({
     table: options.table,
     rows: options.rows,
-    selection: () => list.params,
     widthsKey: options.widthsKey,
-    trigger: () => items.value,
-    isReady: () =>
-      (options.table.value?.querySelectorAll('tbody[data-index], tbody [data-index]').length ?? 0) >= items.value.length,
+    isLoading: () => isNewSelection.value && list.data.isRefreshing === true,
+    sample: { size: WARM_OVERSCAN, state: sampleState },
+    onNewData: () => {
+      if (isNewSelection.value) virtualizer.value.scrollToOffset(0)
+      isNewSelection.value = false
+    },
   })
-  watch(isFrozen, (frozen) => { isWidthsWarm.value = frozen }, { immediate: true })
+  watch(isMeasured, (measured) => { isWidthsWarm.value = measured }, { immediate: true })
+  // Відповідь — ті самі рядки: далі це знову звичайна робота з ними.
+  watch(isFetching, (fetching) => { if (!fetching) void nextTick(() => { isNewSelection.value = false }) })
+
+  /** Чи на екрані перші рядки: `data-index` — на рядку чи на його tbody (рядок із розкриттям — свій tbody). */
+  function sampleState(): 'drawn' | 'coming' | 'away' {
+    const indexes = [...options.table.value?.tBodies ?? []]
+      .flatMap((body): HTMLElement[] => (body.dataset.index === undefined ? [...body.rows] : [body]))
+      .flatMap(element => (element.dataset.index === undefined ? [] : [Number(element.dataset.index)]))
+    if (!indexes.length) return 'coming'
+    if (Math.min(...indexes) > 0) return 'away'
+    return indexes.filter(index => index < WARM_OVERSCAN).length >= Math.min(WARM_OVERSCAN, options.rows().length) ? 'drawn' : 'coming'
+  }
 
   return { items, padTop, padBottom, measure }
 }

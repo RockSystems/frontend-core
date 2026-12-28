@@ -1,17 +1,18 @@
 // Міст між нашим Period ({from,to} у 'YYYY-MM-DD') і reka-ui RangeCalendar,
-// що працює на @internationalized/date (CalendarDate). Плюс недільний снап
-// (Пн–Вс, локаль uk) для режиму звітів.
+// що працює на @internationalized/date (CalendarDate). Плюс тижневий снап
+// (Пн–Нд) для режиму звітів.
 
 import { CalendarDate, type DateValue, parseDate } from '@internationalized/date'
-import dayjs from 'dayjs'
+import type { Dayjs } from 'dayjs'
 import type { DateRange } from 'reka-ui'
 import { DateHelper } from './date.helper'
 import type { Period } from './period.helper'
 import { PeriodLabelHelper } from './periodLabel.helper'
+import { WeekHelper } from './week.helper'
 
 export class CalendarRangeHelper {
-  // Пн — reka weekStartsOn; дублюємо для снапу через dayjs (локаль uk теж Пн).
-  static readonly WEEK_STARTS_ON = 1 as const
+  // Для reka `weekStartsOn`: сітка календаря й снап починають тиждень з одного дня.
+  static readonly WEEK_STARTS_ON = WeekHelper.STARTS_ON
 
   // 'YYYY-MM-DD' → CalendarDate. Порожнє/криве — undefined (не кидаємо: у полі
   // період може бути ще не обраний).
@@ -55,14 +56,14 @@ export class CalendarRangeHelper {
   }
 
   private static weekStart(date: DateValue): CalendarDate {
-    return CalendarRangeHelper.fromDayjs(dayjs(date.toString()).startOf('week'))
+    return CalendarRangeHelper.fromDayjs(WeekHelper.start(date.toString()))
   }
 
   private static weekEnd(date: DateValue): CalendarDate {
-    return CalendarRangeHelper.fromDayjs(dayjs(date.toString()).endOf('week'))
+    return CalendarRangeHelper.fromDayjs(WeekHelper.end(date.toString()))
   }
 
-  private static fromDayjs(d: dayjs.Dayjs): CalendarDate {
+  private static fromDayjs(d: Dayjs): CalendarDate {
     return parseDate(d.format(DateHelper.DEFAULT_DATE_FORMAT))
   }
 

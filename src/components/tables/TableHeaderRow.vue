@@ -14,7 +14,7 @@
 import type {} from '../../types/table'
 import { Info } from '@lucide/vue'
 import { FlexRender, type HeaderGroup } from '@tanstack/vue-table'
-import { computed, inject, watchEffect } from 'vue'
+import { computed, inject, watch } from 'vue'
 import { SharedConfig } from '../../config'
 import { TABLE_CARD_KEY } from './tableCard.context'
 import { TableViewState } from './tableView'
@@ -71,9 +71,11 @@ const isPrioShown = (header: Header) =>
 // Є другі рядки — картка навколо показує кнопку виду.
 const hasSub = computed(() => props.headerGroup.headers.some(header => subOf(header) !== undefined))
 const card = inject(TABLE_CARD_KEY, null)
-watchEffect((onCleanup) => {
-  if (card && hasSub.value) onCleanup(card.registerSubRows())
-})
+// Не watchEffect: реєстрація читає лічильник картки, і дві такі шапки в одній картці
+// перереєстровували б одна одну без кінця — сторінка зависала.
+watch(hasSub, (has, _previous, onCleanup) => {
+  if (card && has) onCleanup(card.registerSubRows())
+}, { immediate: true })
 </script>
 
 <template>
@@ -105,8 +107,7 @@ watchEffect((onCleanup) => {
             <Info :size="12" />
           </span>
           <span v-if="header.column.getIsSorted()" class="t__sort">
-            {{ header.column.getIsSorted() === 'asc' ? '↑' : '↓' }}
-            <sup v-if="isPrioShown(header)" class="t__sort-prio">{{ header.column.getSortIndex() + 1 }}</sup>
+            {{ header.column.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown(header)" class="t__sort-prio">{{ header.column.getSortIndex() + 1 }}</sup>
           </span>
 
           <template v-if="subOf(header) && !isWide">
@@ -119,8 +120,7 @@ watchEffect((onCleanup) => {
             >
               {{ subOf(header)?.header }}
               <span v-if="subColumnOf(header)?.getIsSorted()" class="t__sort">
-                {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}
-                <sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
+                {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
               </span>
             </button>
             <span v-else class="t__th-sub">{{ subOf(header)?.header }}</span>
@@ -144,8 +144,7 @@ watchEffect((onCleanup) => {
       >
         {{ subOf(header)?.header }}
         <span v-if="subColumnOf(header)?.getIsSorted()" class="t__sort">
-          {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}
-          <sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
+          {{ subColumnOf(header)?.getIsSorted() === 'asc' ? '↑' : '↓' }}<sup v-if="isPrioShown(header)" class="t__sort-prio">{{ (subColumnOf(header)?.getSortIndex() ?? 0) + 1 }}</sup>
         </span>
         <span class="t__resize" :title="resizeTitle" @click.stop />
       </th>

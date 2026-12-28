@@ -1,6 +1,6 @@
 {
   "name": "@rock555/frontend-core",
-  "version": "3.18.0",
+  "version": "3.21.0",
   "description": "Спільне фронтове ядро: API-клієнт, таблиці, форми, модалки, хелпери",
   "license": "UNLICENSED",
   "repository": {
@@ -15,6 +15,10 @@
   "files": [
     "src",
     "docs/design-system.md",
+    "docs/tables.md",
+    "docs/lists.md",
+    "docs/modals.md",
+    "docs/forms.md",
     "vite-plugin.js",
     "vite-plugin.d.ts"
   ],
@@ -28,8 +32,9 @@
   "scripts": {
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run test",
+    "test": "vitest run --project core",
+    "test:browser": "vitest run --project browser",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run test:browser",
     "check:projects": "node scripts/check-projects.mjs"
   },
   "peerDependencies": {
@@ -78,6 +83,7 @@
     "@types/node": "^22.10.0",
     "@vee-validate/zod": "^4.15.1",
     "@vitejs/plugin-vue": "^6.1.2",
+    "@vitest/browser": "^3.2.7",
     "@vue/eslint-config-typescript": "^14.3.0",
     "@vueuse/core": "^15.0.0",
     "axios": "^1.13.4",
@@ -87,6 +93,7 @@
     "fuse.js": "^7.5.0",
     "jsdom": "^26.1.0",
     "motion-v": "^2.7.0",
+    "playwright": "^1.66.1",
     "reka-ui": "^2.11.0",
     "sass": "^1.83.0",
     "typescript": "^5.2.2",

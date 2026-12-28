@@ -4,6 +4,7 @@
 import type { Component } from 'vue'
 import type { Period } from './helpers/period.helper'
 import type { ApiProblemEntry } from './api/errors/apiProblem'
+import { configZod } from './plugins/zod'
 
 export type SharedLabels = {
     close: string
@@ -23,6 +24,11 @@ export type SharedLabels = {
     fileWrongType?: (accept: string) => string
     /** Пустое обязательное поле (zod: undefined / null). */
     required: string
+    /**
+     * Дату чи час набрано не до кінця («12.мм.рррр», рік «26»): «Допишіть до кінця».
+     * Без нього — `required`.
+     */
+    dateUnfinished?: string
     /** «Сторінка 2 з 9»: номер страницы ядро выделяет само, поэтому две части. */
     pagerPage: string
     pagerOf: string
@@ -158,7 +164,10 @@ export type SharedErrorTexts = {
      * Разом із `labels.submitFailed` вмикає відмову на самій кнопці замість тосту.
      */
     short?: Record<string, string>
-    /** Показувати `detail` людині, коли коду немає: для бека, що ще не на кодах. За замовчуванням ні. */
+    /**
+     * Показувати `detail` людині, коли коду чи правила немає: для бека, що ще не на кодах, і для
+     * стандартної відмови Laravel (`errors: { поле: [тексти] }`). За замовчуванням ні.
+     */
     showDetail?: boolean
     /** Своє правило «поле бека → поле форми» понад точний збіг, camelCase і `map`. */
     resolveField?: (path: string, fields: readonly string[]) => string | undefined
@@ -253,6 +262,8 @@ let current: SharedConfigValue | null = null
 export const SharedConfig = {
     configure(value: SharedConfigValue): void {
         current = value
+        // Разом із конфігом: окремий виклик у проєкті забували, і під полем стояло англійське «Required».
+        configZod()
     },
     get(): SharedConfigValue {
         // Без конфига ядро молча показало бы пустые подписи — лучше упасть сразу.

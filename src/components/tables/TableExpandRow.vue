@@ -8,7 +8,7 @@ defineProps<{ row: Row<T> }>()
 <template>
   <tr v-if="row.getIsExpanded()" class="t__row t__row--details">
     <td :colspan="TableViewState.cellCount(row.getVisibleCells().map(cell => cell.column)) + 1" class="t__td t__td--details">
-      <slot />
+      <div class="t__details"><slot /></div>
     </td>
   </tr>
 </template>

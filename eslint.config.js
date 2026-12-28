@@ -23,6 +23,11 @@ export default defineConfigWithVueTs(
           message: 'Ядро не знає проєктів: лише відносні імпорти всередині ядра й пакети. Потрібне від проєкту передається через SharedConfig.',
         }],
       }],
+      // Початок тижня dayjs бере з локалі, а проєкт може її не ставити: «цей тиждень» починався з неділі.
+      'no-restricted-syntax': ['error', {
+        selector: 'CallExpression[callee.property.name=/^(startOf|endOf)$/] > Literal[value=/^(weeks?|w)$/]',
+        message: 'Тиждень — лише через WeekHelper: startOf і endOf беруть його початок із локалі dayjs.',
+      }],
     },
   },
 )

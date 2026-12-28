@@ -25,7 +25,8 @@ const isWide = TableViewState.isWide
 </script>
 
 <template>
-  <tr class="t__row" :class="{ 't__row--loading': isLoading }">
+  <!-- data-stripe — смуга зебри за номером запису: місце в DOM міняється при прокрутці. -->
+  <tr class="t__row" :class="{ 't__row--loading': isLoading }" :data-stripe="row.index % 2 ? 'even' : 'odd'">
     <!--Служебная toggle-ячейка (+ мерцающий фон-лоадер) — только для раскрываемых
         таблиц. Плоские таблицы не передают hasLeadingCell и не настраивают
         expand → getCanExpand() = false, строка чистая.-->

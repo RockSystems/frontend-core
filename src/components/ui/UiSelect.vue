@@ -81,7 +81,8 @@ function onOpenChange(open: boolean): void {
     </SelectTrigger>
 
     <SelectPortal>
-      <SelectContent position="popper" :side-offset="6" class="ui-select__content">
+      <!-- body-lock ховав смугу прокрутки сторінки, і вікно під списком їхало вбік. -->
+      <SelectContent position="popper" :side-offset="6" :body-lock="false" class="ui-select__content">
         <SelectViewport class="ui-select__viewport">
           <SelectItem v-if="emptyText" :value="EMPTY" class="ui-select__item ui-select__item--empty">
             <SelectItemText>{{ emptyText }}</SelectItemText>

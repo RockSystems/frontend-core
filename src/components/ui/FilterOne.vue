@@ -29,6 +29,8 @@ const props = defineProps<{
   searchPlaceholder?: string
   emptyText?: string
   disabled?: boolean
+  /** Назва обраного, яку місце виклику вже знає, — доки `options` не прийшли (див. FilterSelect). */
+  valueLabel?: string
 }>()
 
 const emit = defineEmits<{
@@ -63,6 +65,7 @@ function onChange(next: string[]): void {
     :search-placeholder="searchPlaceholder"
     :empty-text="emptyText"
     :disabled="disabled"
+    :value-label="valueLabel"
     @update:model-value="onChange"
   />
 </template>

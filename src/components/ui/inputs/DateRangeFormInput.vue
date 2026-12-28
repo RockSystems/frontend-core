@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {useField} from 'vee-validate';
+import {useFormField} from '../../../composables/useFormField';
 import {DateRangeProps} from "./low-level/DateRange.vue";
 import DateRange from './low-level/DateRange.vue';
 
@@ -11,6 +12,8 @@ type Props = {
 } & DateRangeProps
 
 const props = defineProps<Props>();
+
+useFormField(() => [props.startPath, props.endPath]);
 
 const {
   value: startValue,
@@ -41,11 +44,13 @@ function onBlur() {
         :start-label="startLabel"
         :end-label="endLabel"
         :is-inclusive="isInclusive"
+        :start-invalid="Boolean(startError)"
+        :end-invalid="Boolean(endError)"
         @blur="onBlur"
     />
-    <div v-if="startError || endError" class="ui-error">
-      {{ startError || endError }}
-    </div>
+    <span v-if="startError || endError" class="ui-errors" role="alert">
+      <span class="ui-error">{{ startError || endError }}</span>
+    </span>
   </div>
 </template>
 

@@ -34,6 +34,24 @@ describe('reading the config', () => {
     expect(fields.sortKeys).toEqual(['amount', 'name'])
   })
 
+  it('configure alone gives zod the text of an empty required field, and reads it only when needed', async () => {
+    const { SharedConfig } = await import('../../src/config')
+    const { configZod } = await import('../../src/plugins/zod')
+    const { z } = await import('zod')
+    const required = vi.fn(() => 'required')
+    const textOf = (value: unknown, schema = z.string()) => schema.safeParse(value).error?.issues[0].message
+
+    SharedConfig.configure({ labels: { get required() { return required() } } } as never)
+    expect(required).not.toHaveBeenCalled()
+    expect(textOf(undefined)).toBe('required')
+    expect(textOf(null)).toBe('required')
+    expect(textOf(undefined, z.string({ required_error: 'own text' }))).toBe('own text')
+
+    // Проєкти досі викликають це самі.
+    configZod()
+    expect(textOf(undefined)).toBe('required')
+  })
+
   it('table fields read the direction labels once the config is there', async () => {
     const { TableFieldsHelper } = await import('../../src/helpers/tableFields.helper')
     const { SharedConfig } = await import('../../src/config')
