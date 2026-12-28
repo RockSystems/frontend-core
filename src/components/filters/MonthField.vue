@@ -14,7 +14,7 @@
 import { SharedConfig } from '../../config'
 import { CalendarDays, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { MonthHelper } from '../../helpers/month.helper'
 
 const props = withDefaults(defineProps<{
@@ -40,6 +40,10 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 
 const isOpen = ref(false)
+const trigger = useTemplateRef<{ $el: HTMLElement }>('trigger')
+
+const isDisabled = computed(() => props.disabled || props.months?.length === 0)
+const canClear = computed(() => props.clearable && props.modelValue !== null)
 
 const currentYear = new Date().getFullYear()
 
@@ -106,12 +110,21 @@ function pick(value: string): void {
 function clear(): void {
   emit('update:modelValue', null)
 }
+
+// Хрестик зникає разом із вибором — фокус лишаємо на полі, інакше з клавіатури він падав би на
+// початок сторінки.
+function clearFromField(): void {
+  clear()
+  trigger.value?.$el.focus()
+}
 </script>
 
 <template>
+  <span class="mf" :class="{ 'mf--field': field, 'mf--clearable': canClear && !isDisabled }">
   <PopoverRoot v-model:open="isOpen">
     <PopoverTrigger
       :id="id"
+      ref="trigger"
       class="mf-trigger"
       :class="{
         'mf-trigger--open': isOpen,
@@ -120,23 +133,10 @@ function clear(): void {
         'mf-trigger--invalid': invalid,
       }"
       :aria-invalid="invalid || undefined"
-      :disabled="disabled || months?.length === 0"
+      :disabled="isDisabled"
     >
       <CalendarDays :size="14" />
       <span class="mf-trigger__label">{{ triggerLabel }}</span>
-
-      <!-- Хрестик прямо в тригері: скидання — найчастіша дія після вибору, і
-           заради неї відкривати поповер не варто. -->
-      <span
-        v-if="clearable && modelValue !== null"
-        class="mf-trigger__clear"
-        role="button"
-        tabindex="-1"
-        :title="SharedConfig.get().labels.allMonths"
-        @click.stop="clear"
-      >
-        <X :size="13" />
-      </span>
     </PopoverTrigger>
 
     <PopoverPortal>
@@ -178,7 +178,7 @@ function clear(): void {
         </div>
 
         <button
-          v-if="clearable && modelValue !== null"
+          v-if="canClear"
           type="button"
           class="mf-reset"
           @click="clear"
@@ -188,11 +188,55 @@ function clear(): void {
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>
+    <!-- Хрестик на полі: скидання — найчастіша дія після вибору, і заради неї відкривати поповер
+         не варто. Поза тригером, як у DateRangeField: кнопка в кнопці — невалідний HTML, і з
+         клавіатури до неї не дійти. -->
+    <button
+      v-if="canClear && !isDisabled"
+      type="button"
+      class="mf-clear"
+      :title="SharedConfig.get().labels.allMonths"
+      :aria-label="`${SharedConfig.get().labels.clear}: ${triggerLabel}`"
+      @click="clearFromField"
+    >
+      <X :size="13" />
+    </button>
+  </span>
 </template>
 
 <style scoped lang="scss">
+.mf {
+  position: relative;
+  display: inline-flex;
+
+  &--field { display: flex; width: 100%; }
+
+  // Місце під хрестик: він лежить поверх поля, а не в ньому.
+  &--clearable .mf-trigger__label { margin-right: 18px; }
+}
+
+.mf-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: $color-muted;
+  cursor: pointer;
+  transform: translateY(-50%);
+
+  &:hover { color: $color-text; }
+
+  // Поле форми: праворуч іконка календаря, хрестик перед нею.
+  .mf--field & { right: 31px; }
+}
+
 .mf-trigger {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 8px;
   height: 32px;
@@ -254,15 +298,6 @@ function clear(): void {
   svg { color: $color-muted; flex-shrink: 0; }
 
   &__label { white-space: nowrap; }
-
-  &__clear {
-    display: inline-flex;
-    margin-right: -3px;
-    border-radius: 4px;
-    cursor: pointer;
-
-    &:hover svg { color: $color-text; }
-  }
 }
 
 .mf-head {

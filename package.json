@@ -1,6 +1,6 @@
 {
   "name": "@rock555/frontend-core",
-  "version": "3.20.0",
+  "version": "3.21.0",
   "description": "Спільне фронтове ядро: API-клієнт, таблиці, форми, модалки, хелпери",
   "license": "UNLICENSED",
   "repository": {
@@ -16,6 +16,7 @@
     "src",
     "docs/design-system.md",
     "docs/tables.md",
+    "docs/lists.md",
     "docs/modals.md",
     "docs/forms.md",
     "vite-plugin.js",

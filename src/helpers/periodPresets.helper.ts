@@ -54,6 +54,15 @@ export class PeriodPresetsHelper {
     return { ...RELATIVE[id](), preset: id }
   }
 
+  /** Період, обраний раніше, на сьогодні: відносний — з нинішніми датами, конкретні дати — як є. */
+  static onToday(period: Period): Period {
+    if (!period.preset || !PeriodPresetsHelper.isId(period.preset)) return period
+    const now = PeriodPresetsHelper.resolve(period.preset)
+
+    // Дати ті самі — той самий обʼєкт: для списку нічого не змінилось.
+    return now.from === period.from && now.to === period.to ? period : now
+  }
+
   // Повний набір для вільного діапазону (статистика/платежі).
   static day(): PeriodPresetGroups {
     return [

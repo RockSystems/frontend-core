@@ -70,7 +70,7 @@ plugins: [frontendCore(), /* ... */],
 
 ## Пресет «Мʼякий» і дизайн-система
 
-Готовий вигляд — один рядок у точці входу після `table.scss`: `import '@/_shared/styles/presets/soft.scss'`. Пресет задає ручки `--ui-*` (нижче) і пастелі `--ui-pastel-*`, світлу й темну (`data-theme="dark"` на `<html>`). Як будувати екрани з блоків кіта — [docs/design-system.md](docs/design-system.md). Коли й чим закриваються вікна — [docs/modals.md](docs/modals.md). Що людина бачить, коли форма не зберігається, і що стається з набраною датою — [docs/forms.md](docs/forms.md). Як поводяться колонки таблиць — [docs/tables.md](docs/tables.md). Без пресета вигляд колишній.
+Готовий вигляд — один рядок у точці входу після `table.scss`: `import '@/_shared/styles/presets/soft.scss'`. Пресет задає ручки `--ui-*` (нижче) і пастелі `--ui-pastel-*`, світлу й темну (`data-theme="dark"` на `<html>`). Як будувати екрани з блоків кіта — [docs/design-system.md](docs/design-system.md). Коли й чим закриваються вікна — [docs/modals.md](docs/modals.md). Що людина бачить, коли форма не зберігається, і що стається з набраною датою — [docs/forms.md](docs/forms.md). Як поводяться колонки таблиць — [docs/tables.md](docs/tables.md). Що бачить людина у списку з сервера після збою, без мережі чи наступного дня — [docs/lists.md](docs/lists.md). Без пресета вигляд колишній.
 
 Блоки кіта для мʼякого вигляду: `UiCard` (`variant`: звичайна, `raised`, `inset`), `UiSettingCard` (значення + підпис + дії), `UiKpiGrid`, `UiTableCard`, `FiltersBar`, `UiSegmented`, `UiBadge`, `ModalCard`, `DateRangeField`, `UiToaster` (тости зі стабільною стопкою).
 

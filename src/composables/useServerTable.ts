@@ -99,7 +99,13 @@ export function useServerMultiSortTable<TId extends string, TSortBy extends stri
 
 /** Стани порожньо/помилка/скелетони — і для таблиць без серверного сортування. */
 export function useTableStates(store: {
-  data: { rows: readonly unknown[]; isLoading: boolean; isError: boolean }
+  data: {
+    rows: readonly unknown[]
+    isLoading: boolean
+    isError: boolean
+    /** Скільки всього за фільтром; null — відповіді ще не було. */
+    total?: number | null
+  }
 }) {
   // Перший показ — скелетони; refetch поверх наявних рядків їх не показує.
   const isInitialLoading = computed(() => store.data.isLoading && store.data.rows.length === 0)
@@ -107,8 +113,9 @@ export function useTableStates(store: {
   // Впав запит — це НЕ «нічого не знайдено»: порожньо — подивились і не знайшли,
   // помилка — не подивились. Один рядок на обидва брехав би про фільтри.
   const isError = computed(() => store.data.isError && store.data.rows.length === 0)
+  // Вимкнений список не вантажиться, але й відповіді не має: казати «порожньо» рано.
   const isEmpty = computed(() =>
-    !store.data.isLoading && !isError.value && store.data.rows.length === 0,
+    !store.data.isLoading && !isError.value && store.data.total !== null && store.data.rows.length === 0,
   )
 
   const skeletonRowsCount = MAX_SKELETON_ROWS

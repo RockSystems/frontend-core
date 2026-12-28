@@ -2,10 +2,11 @@
 // `{from, to}` (строки YYYY-MM-DD). Так же используется как тип-стандарт
 // для period-фильтров в фичах.
 
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import quarterOfYear from 'dayjs/plugin/quarterOfYear'
 import { DateHelper } from './date.helper'
 import type { PeriodPresetId } from './periodPresets.helper'
+import { WeekHelper } from './week.helper'
 
 dayjs.extend(quarterOfYear)
 
@@ -32,14 +33,14 @@ export class PeriodHelper {
   static unitOf(period: Period): PeriodUnit {
     const from = dayjs(period.from)
     const to = dayjs(period.to)
-    const isWhole = (start: dayjs.Dayjs, end: dayjs.Dayjs): boolean =>
+    const isWhole = (start: Dayjs, end: Dayjs): boolean =>
       from.isSame(start, 'day') && to.isSame(end, 'day')
 
     if (from.isSame(to, 'day')) return 'day'
     if (isWhole(from.startOf('year'), from.endOf('year'))) return 'year'
     if (isWhole(from.startOf('quarter'), from.endOf('quarter'))) return 'quarter'
     if (isWhole(from.startOf('month'), from.endOf('month'))) return 'month'
-    if (isWhole(from.startOf('week'), from.endOf('week'))) return 'week'
+    if (isWhole(WeekHelper.start(from), WeekHelper.end(from))) return 'week'
     return 'range'
   }
 
@@ -64,8 +65,10 @@ export class PeriodHelper {
       return { from: day, to: day }
     }
 
+    if (unit === 'week') return PeriodHelper.weekOf(dayjs(period.from).add(delta, 'week'))
+
     // Квартал отдельной веткой: в типах dayjs 'quarter' живёт в QUnitType, а
-    // 'week' — в OpUnitType, и одним союзом их не передать.
+    // остальные единицы — в OpUnitType, и одним союзом их не передать.
     if (unit === 'quarter') {
       const anchor = dayjs(period.from).add(delta * 3, 'month')
       return {
@@ -104,25 +107,26 @@ export class PeriodHelper {
   /** Последние N целых недель, включая текущую (Пн … Вс текущей). */
   static lastNWeeks(n: number): Period {
     return {
-      from: dayjs().subtract(n - 1, 'week').startOf('week').format(DateHelper.DEFAULT_DATE_FORMAT),
-      to: dayjs().endOf('week').format(DateHelper.DEFAULT_DATE_FORMAT),
+      from: PeriodHelper.weekOf(dayjs().subtract(n - 1, 'week')).from,
+      to: PeriodHelper.weekOf(dayjs()).to,
     }
   }
 
-  /** Текущая календарная неделя (локаль uk → с понедельника). */
+  /** Текущая календарная неделя (Пн … Вс). */
   static currentWeek(): Period {
-    return {
-      from: dayjs().startOf('week').format(DateHelper.DEFAULT_DATE_FORMAT),
-      to: dayjs().endOf('week').format(DateHelper.DEFAULT_DATE_FORMAT),
-    }
+    return PeriodHelper.weekOf(dayjs())
   }
 
   /** Предыдущая календарная неделя. */
   static prevWeek(): Period {
-    const prev = dayjs().subtract(1, 'week')
+    return PeriodHelper.weekOf(dayjs().subtract(1, 'week'))
+  }
+
+  /** Неделя, на которую приходится дата. */
+  private static weekOf(date: Dayjs): Period {
     return {
-      from: prev.startOf('week').format(DateHelper.DEFAULT_DATE_FORMAT),
-      to: prev.endOf('week').format(DateHelper.DEFAULT_DATE_FORMAT),
+      from: WeekHelper.start(date).format(DateHelper.DEFAULT_DATE_FORMAT),
+      to: WeekHelper.end(date).format(DateHelper.DEFAULT_DATE_FORMAT),
     }
   }
 

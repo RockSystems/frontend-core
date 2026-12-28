@@ -11,7 +11,10 @@ defineProps<{
   /** null — перша порція ще не приїхала: рядка не показуємо. */
   total: number | null
   isLoadingMore: boolean
+  /** Наступна порція не прийшла (`data.isLoadMoreFailed`): каже про це й дає «Повторити» (@retry). */
+  isLoadMoreFailed?: boolean
 }>()
+defineEmits<{ retry: [] }>()
 const { labels } = SharedConfig.get()
 const formatNumber = SharedConfig.get().formatNumber ?? NumberHelper.format
 </script>
@@ -20,6 +23,10 @@ const formatNumber = SharedConfig.get().formatNumber ?? NumberHelper.format
   <p v-if="total !== null" class="tlf" aria-live="polite">
     {{ labels.tableShown(formatNumber(loaded), formatNumber(total)) }}
     <Loader2 v-if="isLoadingMore" :size="13" class="tlf__spinner" :aria-label="labels.tableLoadingMore" />
+    <template v-else-if="isLoadMoreFailed">
+      <span class="tlf__failed">{{ labels.loadFailed }}</span>
+      <button type="button" class="tlf__retry" @click="$emit('retry')">{{ labels.retry }}</button>
+    </template>
   </p>
 </template>
 
@@ -40,6 +47,18 @@ const formatNumber = SharedConfig.get().formatNumber ?? NumberHelper.format
   &__spinner {
     color: $color-muted;
     animation: tlf-spin 0.9s linear infinite;
+  }
+
+  &__failed { color: $color-danger-ink; }
+
+  &__retry {
+    padding: 0;
+    border: none;
+    background: none;
+    color: $color-accent-ink;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
 }
 

@@ -14,6 +14,8 @@ export interface InfiniteListStore {
     isLoading: boolean
     /** Вибірку перечитують: на екрані поки що старі рядки. */
     isRefreshing?: boolean
+    /** Завантажено не все; не задано — невідомо. */
+    hasMore?: boolean
     loadMore(): void
     setShown(isShown: boolean): void
   }
@@ -25,6 +27,8 @@ export interface InfiniteListStore {
 const DEFAULT_ESTIMATE = 64
 /** За скільки рядків до кінця просимо наступну порцію: щоб не впиратися в порожнечу. */
 const PREFETCH_ROWS = 30
+/** Як часто нагадуємо списку, що його кінець на екрані. */
+const ASK_AGAIN_MS = 1000
 /** Звичайний запас рядків над і під видимими. */
 const OVERSCAN = 8
 /** Запас для першого заміру ширин: з видимими виходить близько 50 рядків. */
@@ -84,9 +88,19 @@ export function useVirtualTable(options: {
 
   // Дійшли до кінця завантаженого — наступна порція. І коли закінчився запит:
   // просьба посеред іншого ігнорується, а індекс уже не зміниться — список застряг би.
-  watch([() => items.value.at(-1)?.index, () => list.data.isLoading], ([lastIndex, isLoading]) => {
-    if (!isLoading && lastIndex !== undefined && lastIndex >= options.rows().length - PREFETCH_ROWS) list.data.loadMore()
-  })
+  // Доки кінець на екрані, просимо й далі: після збою список бере порцію не одразу, а з паузою
+  // (useInfiniteRows), і коли саме — вирішує він.
+  let askTimer: ReturnType<typeof setTimeout> | undefined
+  function askMore(): void {
+    clearTimeout(askTimer)
+    const lastIndex = items.value.at(-1)?.index
+    if (list.data.isLoading || lastIndex === undefined || lastIndex < options.rows().length - PREFETCH_ROWS) return
+
+    list.data.loadMore()
+    if (list.data.hasMore !== false) askTimer = setTimeout(askMore, ASK_AGAIN_MS)
+  }
+  watch([() => items.value.at(-1)?.index, () => list.data.isLoading], askMore)
+  onUnmounted(() => clearTimeout(askTimer))
 
   // Інша вибірка (фільтр, пошук, сортування) — з першого рядка, а не з місця в старій. І коли
   // прийде відповідь: поки чекали, могли прокрутити старі рядки.
