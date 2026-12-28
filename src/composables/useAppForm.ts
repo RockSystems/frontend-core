@@ -20,13 +20,14 @@ import { ApiErrorHelper } from '../errors/apiError.helper'
 import { FormErrorScope } from '../errors/formErrorScope'
 import { FormFeedbackKey, type FormFeedbackSlot } from '../errors/formFeedback'
 import { HiddenFieldPath } from '../errors/hiddenFieldPath'
+import { notifyOnce } from '../errors/notifyOnce'
 import { handleApiError, logUnexpected } from '../errors/useHandleError'
 import { ServerFieldErrors, valueAtPath } from '../errors/serverFieldErrors'
 
 interface ErrorPaths {
   /** Поле бека → поле форми, лише для змістовних перейменувань (`payment_date` → «Дата»). */
   map?: Record<string, string>
-  /** Поля форми, коли їх більше, ніж ключів схеми (рядки шкали `tiers[0].rate`). */
+  /** Поля форми понад ключі схеми й ті, що на екрані (рядки шкали `tiers[0].rate`): доповнює їх, а не замінює. */
   fieldPaths?: readonly string[]
 }
 
@@ -57,8 +58,9 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
   }
 
   /**
-   * Помилки, яких людина не бачить: поля на екрані немає і тексту у формі теж. Списку проєкту
-   * (`errorPaths.fieldPaths`) віримо, доки у формі видно хоч один текст.
+   * Помилки, яких людина не бачить: поля на екрані немає і тексту у формі теж. Полям, які
+   * проєкт назвав сам (`errorPaths.fieldPaths`), віримо, доки у формі видно хоч один текст; про
+   * ключі схеми форма знає краще: списком їх передавали всі підряд, і схований лишався без тексту.
    */
   function unseen(errors: Record<string, string>): Record<string, string> {
     const root = currentForm(submitted) ?? document
@@ -66,7 +68,7 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
     const missing = entries.filter(([path, text]) => !mountedFields.has(path) && !mountedFields.isDrawn(text, root))
     if (!missing.length) return {}
 
-    const trusted = errorPaths?.(form.fNames, form.values).fieldPaths ?? []
+    const trusted = (errorPaths?.(form.fNames, form.values).fieldPaths ?? []).filter(path => !form.fieldPaths.includes(path))
     const reported = missing.filter(([path]) => !trusted.includes(path))
 
     return Object.fromEntries(reported.length || missing.length < entries.length ? reported : missing)
@@ -85,8 +87,7 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
     const text = [...new Set(Object.values(hidden))].join(' · ')
     if (text) {
       console.warn('[form] errors with no field on screen:', Object.keys(hidden))
-      const { labels, notifyError } = SharedConfig.get()
-      if (!showOnButton(labels.submitFailed, text)) notifyError(text, { id: text, isSessionExpired: false })
+      if (!showOnButton(SharedConfig.get().labels.submitFailed, text)) notifyOnce(text, { id: text, isSessionExpired: false })
     }
 
     await nextTick()
@@ -105,7 +106,9 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
 
     const paths = errorPaths?.(form.fNames, form.values) ?? {}
     // Поля на екрані — разом із ключами схеми: рядок масиву (`items[0].title`) ключем схеми не є.
-    const fieldPaths = paths.fieldPaths ?? [...form.fieldPaths, ...mountedFields.paths]
+    const fieldPaths = [...new Set([
+      ...form.fieldPaths, ...mountedFields.paths, ...paths.fieldPaths ?? [], ...Object.values(paths.map ?? {}),
+    ])]
     const fitsForm = ApiErrorHelper.fitsForm(error, fieldPaths, paths.map)
 
     let refused: Record<string, string> = {}
@@ -126,6 +129,7 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
 
   /** Помилка колбеку: `true` — форма її показала. */
   function showFailure(error: unknown): boolean {
+    isRefused = true
     logUnexpected(error)
     const isRefusal = error instanceof AppError || error instanceof ActionCancelledError
 
@@ -134,6 +138,7 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
 
   /** Форма, яку відправили: на сторінці може бути ще одна нижче. */
   let submitted: HTMLFormElement | null = null
+  let isRefused = false
 
   function handleSubmit(fn: (values: z.infer<T>) => Promise<unknown>) {
     const run = vvHandleSubmit(
@@ -149,9 +154,12 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
           }
         }),
       // Схема не пропустила — так само до першого поля з помилкою.
-      ({ errors }) => void reveal(Object.fromEntries(
-        Object.entries(errors as Record<string, string>).map(([path, text]) => [HiddenFieldPath.clean(path), text]),
-      )),
+      ({ errors }) => {
+        isRefused = true
+        void reveal(Object.fromEntries(
+          Object.entries(errors as Record<string, string>).map(([path, text]) => [HiddenFieldPath.clean(path), text]),
+        ))
+      },
     )
 
     // Повторний Enter, поки йде перший запит, не шле другий.
@@ -161,7 +169,11 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
       // Новий сабміт — відповідь бека нова: старі відмови не тримаємо.
       serverErrors.clear()
       feedbackSlot.feedback.value = null
-      return run(event)
+      isRefused = false
+      return run(event).then(async (result) => {
+        if (isRefused) await returnFocus(submitted)
+        return result
+      })
     }
   }
 
@@ -171,6 +183,17 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
 /** Форму не знаємо (сабміт без події) — остання на сторінці: модалка поверх інших. */
 function currentForm(submitted: HTMLFormElement | null): HTMLFormElement | undefined {
   return submitted?.isConnected ? submitted : [...document.querySelectorAll('form')].at(-1)
+}
+
+/**
+ * Поки йшов запит, «Зберегти» була вимкнена, і браузер зняв з неї фокус. Поля з помилкою на
+ * екрані немає — курсор назад на кнопку: з клавіатури звідти й повторюють.
+ */
+async function returnFocus(submitted: HTMLFormElement | null): Promise<void> {
+  // Кнопка вмикається, а курсор стає в поле з помилкою (reveal) не за один такт.
+  for (let i = 0; i < 3; i++) await nextTick()
+  if (document.activeElement !== document.body) return
+  currentForm(submitted)?.querySelector<HTMLElement>('[type="submit"]:not(:disabled)')?.focus({ preventScroll: true })
 }
 
 /**

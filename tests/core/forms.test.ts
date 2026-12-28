@@ -364,12 +364,31 @@ describe('what counts as seen', () => {
     expect(texts()).toEqual(['fill b'])
   })
 
-  it('trusts the list the project gave, but never leaves the person without any text', async () => {
+  it('a list of all the schema keys does not cover a hidden one', async () => {
     const config = { errorPaths: () => ({ fieldPaths: ['a', 'b'] }) }
-    const both = await mountForm({ schema, values, fields: () => [input('a')], config })
+    const stand = await mountForm({ schema, values, fields: () => [input('a')], config })
+    await stand.save()
+    expect(texts()).toEqual(['fill a', 'fill b'])
+  })
+
+  it('the list and the map add to the known fields and do not replace them', async () => {
+    const config = { errorPaths: () => ({ fieldPaths: ['files[0]'], map: { alpha: 'a' } }) }
+    const onSave = () => { throw refusal(422, 'alpha') }
+    const stand = await mountForm({ schema: z.object({ a: z.string(), b: z.string() }), values: { a: '1', b: '2' }, fields: () => [input('a')], config, onSave })
+    await stand.save()
+    expect(texts()).toEqual(['server: alpha'])
+    expect(notifyError).not.toHaveBeenCalled()
+  })
+
+  it('trusts the rows the project named, but never leaves the person without any text', async () => {
+    const config = { errorPaths: () => ({ fieldPaths: ['rows[1].x'] }) }
+    const onSave = () => { throw refusal(422, 'a', 'rows.1.x') }
+    const free = { schema: z.object({ a: z.string(), b: z.string() }), values: { a: '1', b: '2' } }
+    const both = await mountForm({ ...free, fields: () => [input('a')], config, onSave })
     await both.save()
-    expect(texts()).toEqual(['fill a'])
+    expect(texts()).toEqual(['server: a'])
     app!.unmount()
+    notifyError.mockReset()
 
     const alone = await mountForm({ schema: z.object({ b: schema.shape.b }), values, fields: () => [], config })
     await alone.save()

@@ -3,10 +3,10 @@
 
 import axios from 'axios'
 import { AppError } from '../api/errors'
-import { SharedConfig } from '../config'
 import { ActionCancelledError } from './actionCancelled'
 import { ApiErrorHelper } from './apiError.helper'
 import { FormErrorScope } from './formErrorScope'
+import { notifyOnce } from './notifyOnce'
 
 const logged = new WeakSet<object>()
 
@@ -37,7 +37,7 @@ export function handleApiError(error: unknown): void {
       ? (error.problem?.errors ?? []).map(({ code }) => code).sort().join(',')
       : ''
 
-    SharedConfig.get().notifyError(text, {
+    notifyOnce(text, {
       id: error instanceof AppError ? `${error.status}:${codes}:${text}` : text,
       isSessionExpired: ApiErrorHelper.isSessionExpired(error),
     })

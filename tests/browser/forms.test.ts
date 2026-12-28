@@ -22,6 +22,10 @@ import SelectFormInput from '../../src/components/ui/inputs/SelectFormInput.vue'
 import SmartField from '../../src/components/ui/inputs/SmartField.vue'
 import TextareaFormInput from '../../src/components/ui/inputs/TextareaFormInput.vue'
 import TimeFormInput from '../../src/components/ui/inputs/TimeFormInput.vue'
+import { toast } from 'vue-sonner'
+import UiToaster from '../../src/components/ui/UiToaster.vue'
+import { AppError } from '../../src/api/errors'
+import { ApiProblemHelper } from '../../src/api/errors/apiProblem'
 import { useAppForm } from '../../src/composables/useAppForm'
 import { SharedConfig } from '../../src/config'
 
@@ -453,5 +457,56 @@ describe('a list opened in a window', () => {
     await settle()
     expect(left()).toBe(before)
     tall.remove()
+  })
+})
+
+describe('відмова, якої немає під чим показати', () => {
+  const nameField = () => h(SmartField, { name: 'name', label: 'Name' }, { default: ({ field }: any) => h('input', field) })
+  const refuse = () => {
+    const error = new AppError(422, 'http')
+    error.problem = ApiProblemHelper.parse({ code: 'VALIDATION_FAILED', errors: [{ code: 'VALIDATION_FAILED', field: 'hidden' }] }, 422)
+    throw error
+  }
+  const toasts = () => [...document.querySelectorAll('[data-sonner-toast]:not([data-removed="true"])')].map(el => el.textContent!.trim())
+  const later = () => new Promise(resolve => setTimeout(resolve, 600))
+
+  it('та сама відмова одразу після закритого тосту — знову з текстом, але не стосом', async () => {
+    SharedConfig.configure({ ...SharedConfig.get(), notifyError: (text: string, { id }: { id: string }) => { toast.error(text, { id }) } } as never)
+    onSave.mockImplementation(refuse)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const toaster = createApp(UiToaster)
+    toaster.mount(host)
+    try {
+      await mountForm({ name: z.string(), hidden: z.string() }, { name: 'x', hidden: 'y' }, () => [nameField()])
+      await save()
+      await later()
+      await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+
+      document.querySelector<HTMLElement>('[data-sonner-toast] [data-close-button]')!.click()
+      await save()
+      await later()
+      await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+
+      await save()
+      await later()
+      await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+    } finally {
+      toaster.unmount()
+      host.remove()
+    }
+  })
+
+  it('курсор повертається на «Зберегти», а не губиться', async () => {
+    onSave.mockImplementation(refuse)
+    await mountForm({ name: z.string(), hidden: z.string() }, { name: 'x', hidden: 'y' }, () => [nameField()])
+    one<HTMLButtonElement>('.save').focus()
+    // Кнопка кита на час запиту вимкнена — браузер знімає з неї фокус.
+    const submit = page.querySelector('form')!.requestSubmit()
+    one<HTMLButtonElement>('.save').blur()
+    await submit
+    await settle()
+
+    expect(document.activeElement).toBe(one('.save'))
   })
 })
