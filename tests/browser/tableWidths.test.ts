@@ -241,10 +241,10 @@ describe('віртуальна таблиця', () => {
     expect(stand.drawn()).toBeLessThan(35)
   })
 
-  it('шапка з груп колонок: ширини за браузером, зайвих рядків не малює', async () => {
+  it('шапка з груп колонок: ширини за браузером, запас рядків лишається', async () => {
     stand = await mountTable({ isVirtual: true, rows: trips(200), columns: [{ id: 'group', header: 'Рейс', columns: COLUMNS }] })
     expect(getComputedStyle(stand.table()).tableLayout).toBe('auto')
-    expect(stand.drawn()).toBeLessThan(35)
+    expect(stand.drawn()).toBeGreaterThan(45)
   })
 })
 

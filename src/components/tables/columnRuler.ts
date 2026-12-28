@@ -81,16 +81,14 @@ function buildRuler(table: HTMLTableElement, header: HTMLTableRowElement, scope:
 }
 
 export const ColumnRuler = {
-  /** Рядок шапки, за яким стоять колонки. */
+  /**
+   * Рядок шапки, за яким стоять колонки. Шапка з кількох рядків (групи) — null: ширини бере
+   * перший рядок, а там об'єднані комірки. Таку таблицю лишаємо браузеру; віртуальна тоді
+   * весь час малює запас рядків — що їх більше, то менше ходять ширини.
+   */
   header(table: HTMLTableElement): HTMLTableRowElement | null {
     return table.tHead?.rows.length === 1 && table.tHead.rows[0].cells.length ? table.tHead.rows[0] : null
   },
-
-  /**
-   * Шапка з кількох рядків (групи колонок): ширини бере перший рядок, а там об'єднані
-   * комірки. Таку таблицю лишаємо браузеру.
-   */
-  isGrouped: (table: HTMLTableElement): boolean => (table.tHead?.rows.length ?? 0) > 1,
 
   /**
    * Комірка цієї таблиці, у якій стався `node`; `null` — не в комірці однієї колонки

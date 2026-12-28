@@ -186,11 +186,7 @@ export function useTableWidths(options: {
     const table = options.table.value
     if (!table) return
     const header = ColumnRuler.header(table)
-    if (!header) {
-      // Міряти нема чого й не буде: інакше віртуальна таблиця весь час малювала б запас рядків.
-      if (ColumnRuler.isGrouped(table)) isMeasured.value = true
-      return
-    }
+    if (!header) return
     const signature = ColumnRuler.signature(header)
     if (isMeasured.value && signature === shownSignature && table.classList.contains('t--frozen')) {
       if (records.length) measureLate(table, header, records)
