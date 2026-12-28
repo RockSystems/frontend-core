@@ -92,8 +92,6 @@ useResizeObserver(tableEl, () => {
 // краю картки, — бо ховаються колонки саме під ними. Міряємо по рядку шапки. Знизу тінь
 // закінчується над горизонтальною смугою прокрутки, а не лягає на неї.
 const edgeInsets = ref({ left: 0, right: 0, bottom: 0 })
-// Місце під смугу прокрутки є завжди (див. __scroll); поки смуги немає, продовжуємо там шапку.
-const gutter = ref({ width: 0, height: 0 })
 function measureInsets(): void {
   const el = scrollEl.value
   const row = el?.querySelector('thead tr') ?? el?.querySelector('tr')
@@ -110,11 +108,6 @@ function measureInsets(): void {
       if (style.right !== 'auto') right = Math.max(right, box.right - rect.left)
     }
   }
-  const isGutterEmpty = el !== null && row != null && el.scrollHeight <= el.clientHeight
-  const width = isGutterEmpty ? el.offsetWidth - el.clientWidth : 0
-  const height = width && row ? row.getBoundingClientRect().height : 0
-  if (gutter.value.width !== width || gutter.value.height !== height) gutter.value = { width, height }
-
   const prev = edgeInsets.value
   if (prev.left !== left || prev.right !== right || prev.bottom !== bottom) edgeInsets.value = { left, right, bottom }
 }
@@ -169,13 +162,8 @@ onUpdated(trackTable)
       :style="{ right: `${edgeInsets.right}px`, bottom: `${edgeInsets.bottom}px` }"
       aria-hidden="true"
     />
-    <span
-      v-if="gutter.width"
-      class="ui-table-card__gutter"
-      :style="{ width: `${gutter.width}px`, height: `${gutter.height}px` }"
-      aria-hidden="true"
-    />
-    <div ref="scroll" class="ui-table-card__scroll">
+    <!-- data-scroll-y — вниз гортається тут: useTableWidths тримає в колонках місце під смугу. -->
+    <div ref="scroll" class="ui-table-card__scroll" :data-scroll-y="!isFitContent || undefined">
       <div v-if="widths?.hasOwn.value" class="ui-table-card__corner">
         <UiIconButton
           class="ui-table-card__cap"
@@ -303,27 +291,10 @@ onUpdated(trackTable)
   // пейджера; вона й скролиться, шапка та пейджер лишаються на місці.
   // Смуга прокрутки — тонка, без стрілок, як в інших прокрутках кита (scrollbarStyle):
   // системна зі стрілками на Windows виглядала чужою в картці.
-  //
-  // Місце під смугу — завжди: зʼявилась вона через розкритий рядок чи нову порцію — картка
-  // всередині не вужчає, і колонки не рухаються.
   &__scroll {
     overflow: auto;
     flex: 1;
-    scrollbar-gutter: stable;
     @include scrollbarStyle(8px);
-  }
-
-  // Картка по висоті вмісту вниз не прокручується — місце під смугу ні до чого.
-  &--fit &__scroll { scrollbar-gutter: auto; }
-
-  // Продовження шапки над порожнім місцем під смугу: ті самі ручки, що в заголовків.
-  &__gutter {
-    position: absolute;
-    top: 0;
-    right: 0;
-    box-sizing: border-box;
-    background: var(--ui-table-head-bg, #{$color-page-bg});
-    border-bottom: var(--ui-table-head-border, 1px solid #{$color-border});
   }
 
   // Обгортка області прокрутки — опора для тіней країв; сама не прокручується.

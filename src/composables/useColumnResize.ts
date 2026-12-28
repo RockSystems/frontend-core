@@ -10,6 +10,8 @@ const MIN_WIDTH = 40
 export function useColumnResize(options: {
   table: Readonly<Ref<HTMLTableElement | null>>
   isEnabled: () => boolean
+  /** Взялись за межу: поставити всім колонкам ширини в пікселях. */
+  onStart: () => void
   /** Відпустили на новій ширині. */
   onResize: (column: string, width: number) => void
   /** Подвійний клік по межі. */
@@ -42,6 +44,7 @@ export function useColumnResize(options: {
     if (!target || !table || !options.isEnabled() || event.button !== 0) return
 
     event.preventDefault()
+    options.onStart()
     drag = {
       ...target,
       startX: event.clientX,

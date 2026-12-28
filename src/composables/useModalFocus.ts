@@ -43,9 +43,11 @@ export function useModalFocus(root: Readonly<Ref<HTMLElement | null>>): void {
     // Під час запиту кнопка «Зберегти» вимкнена, фокусу ніде нема: відкрили з вікна, що під цим.
     opener = active instanceof HTMLElement && active !== document.body ? active : modalBelow()
     if (root.value) openers.set(root.value, opener)
-    // Після ModalCard: той у цьому ж кадрі ставить фокус на поле з `autofocus`.
+    // Після ModalCard: той у цьому ж кадрі ставить фокус на поле з `autofocus`. Список чи
+    // календар, який уже встигли відкрити, фокус веде сам: забрати його — закрити список.
     requestAnimationFrame(() => {
-      if (isTop() && !root.value?.contains(document.activeElement)) root.value?.focus({ preventScroll: true })
+      const current = document.activeElement
+      if (isTop() && !root.value?.contains(current) && !current?.closest(POPPER)) root.value?.focus({ preventScroll: true })
     })
   })
 

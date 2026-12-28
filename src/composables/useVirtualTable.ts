@@ -6,7 +6,7 @@
 // щоб висоту брати справжню, а не оцінку. Ширини колонок — useTableWidths.
 
 import { useVirtualizer } from '@tanstack/vue-virtual'
-import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { useTableWidths } from './useTableWidths'
 /** Те, що потрібно від стора нескінченного списку. */
 export interface InfiniteListStore {
@@ -88,35 +88,41 @@ export function useVirtualTable(options: {
     if (!isLoading && lastIndex !== undefined && lastIndex >= options.rows().length - PREFETCH_ROWS) list.data.loadMore()
   })
 
-  // Інша вибірка (фільтр, пошук, сортування) — з першого рядка, а не з місця в старій.
+  // Інша вибірка (фільтр, пошук, сортування) — з першого рядка, а не з місця в старій. І коли
+  // прийде відповідь: поки чекали, могли прокрутити старі рядки.
   let isNewSelection = false
+  const isFetching = () => list.data.isRefreshing ?? list.data.isLoading
   watch(() => list.params, () => {
     isNewSelection = true
     virtualizer.value.scrollToOffset(0)
+    // Запиту не буде: ці рядки вже є.
+    void nextTick(() => { if (!isFetching()) isNewSelection = false })
   }, { deep: true })
 
-  // Ширини колонок — спільне правило всіх таблиць (useTableWidths). Віртуальній
-  // міряти лише тоді, коли запас рядків уже намальований: інакше замір пішов би по видимих.
+  // Ширини колонок — спільне правило всіх таблиць (useTableWidths).
   const { isMeasured } = useTableWidths({
     table: options.table,
     rows: options.rows,
     widthsKey: options.widthsKey,
-    sampleSize: WARM_OVERSCAN,
     isLoading: () => list.data.isRefreshing ?? false,
-    // Нову вибірку міряємо лише з початку: відповідь із кешу приходить раніше, ніж
-    // прокрутка туди доїде, і без перших рядків замір був би порожній.
-    isReady: () => !isWidthsWarm.value && (!isNewSelection || !items.value[0]?.index) && drawnRows() >= items.value.length,
+    sample: { size: WARM_OVERSCAN, state: sampleState },
+    onNewData: () => {
+      if (isNewSelection) virtualizer.value.scrollToOffset(0)
+      isNewSelection = false
+    },
   })
-  watch(isMeasured, (measured) => {
-    isWidthsWarm.value = measured
-    if (measured) isNewSelection = false
-  }, { immediate: true })
+  watch(isMeasured, (measured) => { isWidthsWarm.value = measured }, { immediate: true })
+  // Відповідь — ті самі рядки: далі це знову звичайна робота з ними.
+  watch(isFetching, (fetching) => { if (!fetching) void nextTick(() => { isNewSelection = false }) })
 
-  /** Намальовані рядки: `data-index` — на рядку чи на його tbody (рядок із розкриттям — свій tbody). */
-  function drawnRows(): number {
-    const bodies = [...options.table.value?.tBodies ?? []]
-    return bodies.reduce((sum, body) =>
-      sum + (body.dataset.index === undefined ? [...body.rows].filter(row => row.dataset.index !== undefined).length : 1), 0)
+  /** Чи на екрані перші рядки: `data-index` — на рядку чи на його tbody (рядок із розкриттям — свій tbody). */
+  function sampleState(): 'drawn' | 'coming' | 'away' {
+    const indexes = [...options.table.value?.tBodies ?? []]
+      .flatMap((body): HTMLElement[] => (body.dataset.index === undefined ? [...body.rows] : [body]))
+      .flatMap(element => (element.dataset.index === undefined ? [] : [Number(element.dataset.index)]))
+    if (!indexes.length) return 'coming'
+    if (Math.min(...indexes) > 0) return 'away'
+    return indexes.filter(index => index < WARM_OVERSCAN).length >= Math.min(WARM_OVERSCAN, options.rows().length) ? 'drawn' : 'coming'
   }
 
   return { items, padTop, padBottom, measure }

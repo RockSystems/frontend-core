@@ -90,13 +90,15 @@ export const ColumnPlan = {
     const widths = ColumnPlan.widths(known, available)
     const isEnough = fresh.every((column, index) =>
       needOf(column) <= Math.max(widths[index], needOf(known[index])) + EPSILON)
-    if (isEnough) return known
-
-    return known.map((column, index) => ({
-      ...column,
-      natural: Math.max(column.natural, fresh[index].natural),
-      header: Math.max(column.header, fresh[index].header),
-      hasChips: column.hasChips || fresh[index].hasChips,
-    }))
+    return isEnough ? known : ColumnPlan.widest(known, fresh)
   },
+
+  /** Обидва заміри разом: кожній колонці — більше з двох. */
+  widest: (columns: ColumnMeasure[], other: ColumnMeasure[]): ColumnMeasure[] =>
+    columns.map((column, index) => ({
+      ...column,
+      natural: Math.max(column.natural, other[index].natural),
+      header: Math.max(column.header, other[index].header),
+      hasChips: column.hasChips || other[index].hasChips,
+    })),
 }

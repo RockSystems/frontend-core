@@ -3,6 +3,7 @@ import { createColumnHelper } from '@tanstack/vue-table'
 import { createApp, h, ref } from 'vue'
 import MultiSortHeader from '../../src/components/tables/MultiSortHeader.vue'
 import TableChips from '../../src/components/tables/TableChips.vue'
+import { columnTitleOf } from '../../src/components/tables/tableText'
 import { TableViewState } from '../../src/components/tables/tableView'
 import UiCard from '../../src/components/ui/UiCard.vue'
 import UiBadge from '../../src/components/ui/UiBadge.vue'
@@ -51,13 +52,25 @@ describe.each([['звичайна', false], ['віртуальна', true]])('%s
   })
 
   it('розкритий рядок, через який зʼявилась прокрутка, колонок не рухає', async () => {
-    stand = await mountTable({ isVirtual, rows: trips(3) })
+    // Остання колонка — праворуч: саме її значення смуга посунула б.
+    stand = await mountTable({ isVirtual, rows: trips(3), columns: [COLUMNS[0], COLUMNS[3], COLUMNS[1]] })
     const before = stand.widths()
+    const sum = () => {
+      const range = document.createRange()
+      range.selectNodeContents(stand.table().querySelector('.t__row')!.lastElementChild!)
+      return range.getBoundingClientRect().right
+    }
+    const right = sum()
+    // Рядки — до самого краю картки: порожньої смужки праворуч немає.
+    expect(stand.table().getBoundingClientRect().right).toBeCloseTo(stand.scroll().getBoundingClientRect().right, 0)
     expect(stand.scroll().scrollHeight).toBeLessThanOrEqual(stand.scroll().clientHeight)
 
     await stand.expand('t0', 't1', 't2')
     expect(stand.scroll().scrollHeight).toBeGreaterThan(stand.scroll().clientHeight)
+    expect(stand.scroll().offsetWidth - stand.scroll().clientWidth).toBeGreaterThan(5)
+    expect(stand.scroll().scrollWidth).toBe(stand.scroll().clientWidth)
     expectSame(stand.widths(), before)
+    expect(sum()).toBeCloseTo(right, 0)
   })
 
   it('смуги зебри тримаються своїх записів при прокрутці й розкритті', async () => {
@@ -126,16 +139,83 @@ describe.each([['звичайна', false], ['віртуальна', true]])('%s
     }
   })
 
-  it('наступна порція рядків колонок не рухає', async () => {
+  it('сховали колонку чи змінили вид, змінили період, повернули: суми цілі', async () => {
     stand = await mountTable({ isVirtual, rows: trips(60) })
-    const before = stand.widths()
-
-    stand.state.rows = [...stand.state.rows, ...trips(60, { prefix: 'next', scale: 1_000_000 })]
+    stand.state.columns = COLUMNS.filter((_, index) => index !== 2)
     await stand.settle()
-    stand.scroll().scrollTop = 99_999
+    stand.state.rows = trips(60, { prefix: 'x', scale: 1_000_000 })
+    await stand.settle()
+    stand.state.columns = COLUMNS
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
+  })
+
+  it('більші суми влізли в широку картку, а картка звузилась: нічого не ріжеться', async () => {
+    const values = COLUMNS.filter((_, index) => index !== 3)
+    stand = await mountTable({ isVirtual, width: 1100, columns: values })
+    const wide = stand.widths()
+    stand.state.rows = trips(12, { prefix: 'x', scale: 1e10 })
+    await stand.settle()
+    expectSame(stand.widths(), wide)
+
+    await stand.setCardWidth(590)
+    expect(stand.cutValues()).toEqual([])
+    const narrow = stand.widths()
+    stand.destroy()
+
+    stand = await mountTable({ isVirtual, width: 590, columns: values, rows: trips(12, { prefix: 'x', scale: 1e10 }) })
+    expect(Math.abs(narrow[2] - stand.widths()[2])).toBeLessThan(1)
+  })
+
+  it('короткий список: доданий унизу рядок теж міряємо', async () => {
+    stand = await mountTable({ isVirtual, rows: trips(3) })
+    stand.state.rows = [...stand.state.rows, { ...trips(1, { prefix: 'new' })[0], sum: '1 000 000 000 000,00 ₴' }]
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
+  })
+
+  it('перше відкриття під час фонового запиту: далі колонки лише ширшають', async () => {
+    stand = await mountTable({ isVirtual, isFetching: true, rows: trips(12, { scale: 1000 }) })
+    const before = stand.widths()
+    stand.state.isFetching = false
+    stand.state.rows = trips(12, { prefix: 'other' })
     await stand.settle()
 
     expectSame(stand.widths(), before)
+  })
+
+  it('шрифт, що довантажився посеред роботи, колонок не звужує', async () => {
+    stand = await mountTable({ isVirtual, rows: trips(12, { scale: 1000 }) })
+    const before = stand.widths()
+
+    let loaded = () => {}
+    const fonts = { status: 'loading', ready: new Promise<void>((resolve) => { loaded = resolve }) }
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+    try {
+      stand.state.rows = trips(12, { prefix: 'other' })
+      await stand.settle()
+      fonts.status = 'loaded'
+      loaded()
+      await stand.settle()
+    } finally {
+      delete (document as { fonts?: unknown }).fonts
+    }
+
+    expectSame(stand.widths(), before)
+  })
+
+  it('підсумок, що прийшов у сховану таблицю, після показу цілий', async () => {
+    stand = await mountTable({ isVirtual })
+    stand.state.isShown = false
+    await stand.settle()
+    stand.state.total = '9 999 999 999 999 284 000,00 ₴'
+    await stand.settle()
+    stand.state.isShown = true
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
   })
 
   it('порція, зібрана з нових обʼєктів, — ті самі дані', async () => {
@@ -240,6 +320,77 @@ describe('віртуальна таблиця', () => {
     expectSame(stand.widths(), expected)
   })
 
+  it('наступна порція рядків колонок не рухає', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(60) })
+    const before = stand.widths()
+
+    stand.state.rows = [...stand.state.rows, ...trips(60, { prefix: 'next', scale: 1_000_000 })]
+    await stand.settle()
+    stand.scroll().scrollTop = 99_999
+    await stand.settle()
+
+    expectSame(stand.widths(), before)
+  })
+
+  it('поки йшов запит, прокрутили старі рядки: нові — з початку, цілі, без зайвих рядків', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(200) })
+    stand.state.sorting = [{ id: 'sum', desc: true }]
+    stand.state.isFetching = true
+    await stand.settle()
+    stand.scroll().scrollTop = 4000
+    await stand.settle()
+    stand.state.rows = trips(200, { prefix: 'big', scale: 1_000_000 })
+    stand.state.isFetching = false
+    await stand.settle()
+
+    expect(stand.scroll().scrollTop).toBe(0)
+    expect(stand.cutValues()).toEqual([])
+    expect(stand.drawn()).toBeLessThan(35)
+  })
+
+  it('відповідь — ті самі рядки: правка потім не кидає нагору й не малює зайвого', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(200) })
+    stand.state.sorting = [{ id: 'sum', desc: true }]
+    stand.state.isFetching = true
+    await stand.settle()
+    stand.state.isFetching = false
+    await stand.settle()
+    stand.scroll().scrollTop = 4000
+    await stand.settle()
+    const top = stand.scroll().scrollTop
+    stand.state.rows = stand.state.rows.map((row, index) => (index === 3 ? { ...row, status: 'Скасовано' } : row))
+    await stand.settle()
+
+    expect(stand.scroll().scrollTop).toBe(top)
+    expect(stand.drawn()).toBeLessThan(35)
+  })
+
+  it('перші рядки змінились, поки були внизу: нагорі вони цілі', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(200) })
+    stand.scroll().scrollTop = 4000
+    await stand.settle()
+    stand.state.rows = trips(200, { scale: 1_000_000 })
+    await stand.settle()
+    stand.scroll().scrollTop = 0
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
+    expect(stand.drawn()).toBeLessThan(35)
+  })
+
+  it('колонку показали, коли були внизу: нагорі значення цілі', async () => {
+    const rows = trips(200).map((row, index) => (index < 30 ? { ...row, sum: '1 000 000 000 000,00 ₴' } : row))
+    stand = await mountTable({ isVirtual: true, rows, columns: COLUMNS.filter((_, index) => index !== 1) })
+    stand.scroll().scrollTop = 4000
+    await stand.settle()
+    stand.state.columns = COLUMNS
+    await stand.settle()
+    stand.scroll().scrollTop = 0
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
+  })
+
   it('інша вибірка з кешу, коли прокрутили вниз: ширини за її першими рядками', async () => {
     stand = await mountTable({ isVirtual: true, rows: trips(200) })
     stand.scroll().scrollTop = 4000
@@ -302,6 +453,23 @@ describe('ширини, підтягнуті руками', () => {
     await drag('driver', 80)
 
     stand.table().querySelector('th[data-col="driver"] .t__resize')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await stand.settle()
+
+    expectSame(stand.widths(), before)
+  })
+})
+
+describe('кнопка «скинути ширину»', () => {
+  it('повертає всі колонки, і внизу списку теж', async () => {
+    const rows = trips(200).map((row, index) => (index > 100 ? { ...row, sum: '1 000 000 000 000,00 ₴' } : row))
+    stand = await mountTable({ isVirtual: true, rows, widthsKey: 'cap' })
+    const before = stand.widths()
+    await drag('driver', 60)
+    await drag('status', -20)
+    stand.scroll().scrollTop = 4000
+    await stand.settle()
+
+    document.querySelector<HTMLElement>('.ui-table-card__cap')!.click()
     await stand.settle()
 
     expectSame(stand.widths(), before)
@@ -400,6 +568,21 @@ describe('замір', () => {
     expectSame(stand.widths(), before)
   })
 
+  it('вибір у списку-кнопці прямо в комірці колонок не рухає', async () => {
+    const choice = ref('Обрати')
+    const columns = [
+      ch.accessor('driver', { header: 'Водій' }),
+      ch.display({ id: 'position', header: 'Посада', cell: () => h('button', { role: 'combobox' }, choice.value) }),
+      ch.accessor('route', { header: 'Маршрут', meta: { kind: 'text' } }),
+    ]
+    stand = await mountTable({ columns })
+    const before = stand.widths()
+
+    choice.value = 'Інженер компʼютерної техніки'
+    await stand.settle()
+    expectSame(stand.widths(), before)
+  })
+
   it('кілька сортувань в одній колонці її не розширюють', async () => {
     const parts = [{ id: 'sum', label: 'зібрано' }, { id: 'status', label: 'внесено' }]
     const columns = [
@@ -428,6 +611,21 @@ describe('замір', () => {
   })
 })
 
+describe('вікно повного тексту', () => {
+  it('називає колонку й тоді, коли підсумок ліворуч займає кілька', async () => {
+    const columns = [
+      { ...COLUMNS[0], footer: 'Усього: 128' } as typeof COLUMNS[0],
+      ch.accessor('status', { header: 'Статус' }),
+      ch.accessor('sum', { header: 'Сума', footer: '1' }),
+    ]
+    stand = await mountTable({ columns })
+    const cells = [...stand.table().querySelectorAll('tfoot td')]
+    expect(cells).toHaveLength(3)
+
+    expect(columnTitleOf(cells[2])).toBe('Сума')
+  })
+})
+
 describe('вкладена таблиця в розкритому рядку', () => {
   it('живе за своїми правилами: переносить текст, меж колонок не показує', async () => {
     stand = await mountTable({ widthsKey: 'nested' })
@@ -440,17 +638,24 @@ describe('вкладена таблиця в розкритому рядку', (
 })
 
 describe('таблиця просто в картці', () => {
-  it('ширша за картку прокручується всередині неї', async () => {
+  it.each([[false, 'visible'], [true, 'auto']])('ширша за картку (%s) — прокрутка всередині %s, інакше шапка липне до сторінки', async (isWide, overflow) => {
     const card = document.createElement('div')
     card.style.width = '330px'
     document.body.append(card)
-    const app = createApp(() => h(UiCard, { title: 'Документи' }, () => h('table', { class: 't', style: 'width: 500px' }, h('tbody', h('tr', h('td', 'x'))))))
+    const app = createApp(() => h(UiCard, { title: 'Документи' }, () =>
+      h('table', { class: ['t', { 't--wide': isWide }], style: `width: ${isWide ? 500 : 200}px` }, h('tbody', h('tr', h('td', 'x'))))))
     app.mount(card)
 
     const body = card.querySelector('.ui-card__body')!
-    expect(body.scrollWidth).toBe(500)
-    expect(body.clientWidth).toBeLessThan(330)
+    expect(getComputedStyle(body).overflowX).toBe(overflow)
     app.unmount()
     card.remove()
+  })
+
+  it('позначку ставить сама таблиця, коли не влазить', async () => {
+    stand = await mountTable()
+    expect(stand.table().classList.contains('t--wide')).toBe(false)
+    await stand.setCardWidth(400)
+    expect(stand.table().classList.contains('t--wide')).toBe(true)
   })
 })

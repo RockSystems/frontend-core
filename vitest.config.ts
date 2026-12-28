@@ -34,7 +34,8 @@ export default defineConfig({
             headless: true,
             screenshotFailures: false,
             viewport: { width: 1200, height: 800 },
-            instances: [{ browser: 'chromium', launch: { channel: 'chrome' } }],
+            // Смуги прокрутки справжні: вони забирають місце в карток, і колонки мусять це витримати.
+            instances: [{ browser: 'chromium', launch: { channel: 'chrome', ignoreDefaultArgs: ['--hide-scrollbars'] } }],
           },
         },
       },

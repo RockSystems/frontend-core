@@ -77,7 +77,7 @@ export interface Stand {
   settle(): Promise<void>
   table(): HTMLTableElement
   scroll(): HTMLElement
-  /** Ширини колонок на екрані, округлені до десятих. */
+  /** Ширини колонок на екрані, округлені до десятих; остання — без місця під смугу прокрутки. */
   widths(): number[]
   /** Скільки рядків намальовано. */
   drawn(): number
@@ -99,6 +99,7 @@ export async function mountTable(options: {
   config?: object
   isLoading?: boolean
   isShown?: boolean
+  isFetching?: boolean
   canExpand?: boolean
 } = {}): Promise<Stand> {
   SharedConfig.configure({ labels: {}, ...options.config } as never)
@@ -111,7 +112,7 @@ export async function mountTable(options: {
     isLoading: options.isLoading ?? false,
     isShown: options.isShown ?? true,
     isError: false,
-    isFetching: false,
+    isFetching: options.isFetching ?? false,
     total: '1 284 000,00 ₴',
   }) as Stand['state']
 
@@ -187,7 +188,11 @@ export async function mountTable(options: {
     },
     table,
     scroll: () => table().parentElement!,
-    widths: () => [...table().tHead!.rows[0].cells].map(cell => Math.round(cell.getBoundingClientRect().width * 10) / 10),
+    widths: () => {
+      const tail = parseFloat(table().style.getPropertyValue('--t-tail')) || 0
+      const cells = [...table().tHead!.rows[0].cells]
+      return cells.map((cell, index) => Math.round((cell.getBoundingClientRect().width - (index === cells.length - 1 ? tail : 0)) * 10) / 10)
+    },
     drawn: () => table().querySelectorAll('tr[data-stripe]').length,
     cutValues: () => [...table().querySelectorAll<HTMLElement>(':scope > tbody > tr:not(.t__row--details) > .t__td:not([data-kind="text"]) > .t__cell, :scope > tfoot .t__td, :scope > thead .t__th')]
       .filter(cell => cell.scrollWidth > cell.clientWidth + 1)

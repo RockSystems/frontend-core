@@ -287,6 +287,11 @@
 
   > * > tr > .t__td { white-space: nowrap; }
 
+  // Місце під смугу прокрутки (`--t-tail` ставить useTableWidths) — у відступі останньої
+  // колонки: смуга зʼявляється й зникає, а жодна колонка й жодне значення не рухаються.
+  > * > tr > .t__th:last-child { padding-right: calc(var(--ui-table-cell-px, 12px) + var(--t-tail, 0px)); }
+  > * > tr > .t__td:last-child:not(.t__td--details) { padding-right: calc(var(--ui-table-cell-px, #{$table-cell-padding-x}) + var(--t-tail, 0px)); }
+
   // Розкритий рядок — свій вміст зі своєю версткою, перенос там потрібен.
   // Текстова колонка з переносом (meta.wrap): до трьох рядків, далі «…».
   > * > tr > .t__td--details,
