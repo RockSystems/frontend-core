@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Повний вміст обрізаної комірки таблиці: довгий текст чи всі плашки. Лише читати —
-// прокрутити, виділити, скопіювати. Закривають хрестиком чи Esc, як інші модалки.
+// прокрутити, виділити, скопіювати. Закривають хрестиком чи Esc, як інші модалки (useModalDismiss).
 
 import { useEventListener } from '@vueuse/core'
 import { nextTick, useTemplateRef, watch } from 'vue'
@@ -39,14 +39,6 @@ useEventListener(nodeHost, 'click', (event: MouseEvent) => {
   TableTextState.close()
   original.click()
 })
-
-// Раніше за модалки (capture) і з preventDefault: таблиця буває й у модалці, і Esc
-// має закрити лише це вікно — BaseModal пропускає вже оброблений Esc.
-useEventListener(window, 'keydown', (event: KeyboardEvent) => {
-  if (event.key !== 'Escape' || !view.value) return
-  event.preventDefault()
-  TableTextState.close()
-}, { capture: true })
 </script>
 
 <template>

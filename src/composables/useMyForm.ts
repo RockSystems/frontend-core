@@ -3,7 +3,7 @@ import {FormOptions, useForm} from 'vee-validate';
 import {computed} from 'vue';
 import {z} from 'zod';
 import {FormHelper, PathInto} from "../helpers/form.helper";
-import {useModalDirtyGuard} from "../plugins/modals.plugin";
+import {useModalCloseBlocker, useModalDirtyGuard} from "../plugins/modals.plugin";
 
 interface IExtendValidation<T extends z.ZodTypeAny> {
     (schema: T, fNames: PathInto<T>): z.ZodTypeAny;
@@ -43,6 +43,11 @@ export function useMyForm<T extends z.ZodTypeAny>(schema: T, config: UseMyFormCo
     // Набране, але не збережене: закриття модалки спершу перепитає. Після
     // успіху модалку закриває resolve(), повз цю перевірку.
     useModalDirtyGuard(() => meta.value.dirty);
+
+    // Поки йде запит, вікно не закрити: питання «закрити без збереження?» було б
+    // неправдою, дані вже летять. Збереглось — вікно закриє resolve(), ні — лишиться
+    // з набраним. Запити мають таймаут, тож назавжди вікно не застрягне.
+    useModalCloseBlocker(() => isSubmitting.value);
 
     return {
         ...formContext,
