@@ -20,9 +20,9 @@ import {
 } from 'reka-ui'
 import { computed, ref } from 'vue'
 import { SharedConfig } from '../../../../config'
-import { useModalDirtyGuard } from '../../../../plugins/modals.plugin'
+import { useUnfinishedInput } from '../../../../composables/useFormField'
 import TimeDial from './TimeDial.vue'
-import { hasTypedSegment } from './typedSegments'
+import { isHalfTyped } from './typedSegments'
 
 const props = defineProps<{
   modelValue: string | null | undefined
@@ -70,8 +70,8 @@ function onOpen(open: boolean): void {
 // Фокус пішов за межі поля й циферблата — це blur для форми.
 const root = ref<HTMLElement | null>(null)
 
-// Набрали лише години — форма про це ще не знає, але закрити вікно мовчки теж не можна.
-useModalDirtyGuard(() => value.value === undefined && hasTypedSegment(root.value))
+// Набрали лише години — у формі порожньо: ні зберегти так, ні закрити вікно мовчки не можна.
+useUnfinishedInput(() => isHalfTyped(root.value))
 
 function onFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget as Node | null

@@ -1,0 +1,318 @@
+// Таблиця з docs/forms.md, та її частина, яку видно лише в справжньому браузері: куди стає курсор,
+// що лишається від набраної дати, чи не їде вікно. Решта — tests/core/forms.test.ts.
+
+import { userEvent } from '@vitest/browser/context'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, h, nextTick, ref, type App, type Component, type VNode } from 'vue'
+import { z } from 'zod'
+import MonthField from '../../src/components/filters/MonthField.vue'
+import ModalOverlay from '../../src/components/modals/ModalOverlay.vue'
+import '../../src/components/modals/BaseModal.vue'
+import UiSelect from '../../src/components/ui/UiSelect.vue'
+import CheckboxFormInput from '../../src/components/ui/inputs/CheckboxFormInput.vue'
+import DateFormInput from '../../src/components/ui/inputs/DateFormInput.vue'
+import DateRangeFormInput from '../../src/components/ui/inputs/DateRangeFormInput.vue'
+import DateTimeFormInput from '../../src/components/ui/inputs/DateTimeFormInput.vue'
+import DateInput from '../../src/components/ui/inputs/low-level/DateInput.vue'
+import FileInput from '../../src/components/ui/inputs/FileInput.vue'
+import MonthFormInput from '../../src/components/ui/inputs/MonthFormInput.vue'
+import RadioSegmentFormInput from '../../src/components/ui/inputs/RadioSegmentFormInput.vue'
+import SelectFormInput from '../../src/components/ui/inputs/SelectFormInput.vue'
+import SmartField from '../../src/components/ui/inputs/SmartField.vue'
+import TextareaFormInput from '../../src/components/ui/inputs/TextareaFormInput.vue'
+import TimeFormInput from '../../src/components/ui/inputs/TimeFormInput.vue'
+import { useAppForm } from '../../src/composables/useAppForm'
+import { SharedConfig } from '../../src/config'
+
+const MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень']
+
+let app: App | null = null
+let page: HTMLElement
+let form: ReturnType<typeof useAppForm<any>>
+const onSave = vi.fn()
+const notifyError = vi.fn()
+
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+const settle = async () => {
+  await new Promise(resolve => setTimeout(resolve, 40))
+  for (let i = 0; i < 3; i++) { await nextTick(); await frame() }
+}
+
+async function mountForm(schema: Record<string, z.ZodTypeAny>, initial: Record<string, unknown>, fields: () => VNode[]): Promise<void> {
+  app = createApp(defineComponent(() => {
+    form = useAppForm(z.object(schema), { initialValues: initial })
+    const submit = form.handleSubmit(async valid => { onSave(valid) })
+    return () => h('form', { novalidate: true, onSubmit: (event: Event) => { event.preventDefault(); void submit(event) } }, [...fields(), h('button', { type: 'submit', class: 'save' }, 'Save')])
+  }))
+  app.mount(page)
+  await settle()
+}
+
+const one = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = page): T => root.querySelector<T>(selector)!
+const save = async () => { await userEvent.click(one('.save')); await settle() }
+const press = async (keys: string) => { await userEvent.keyboard(keys); await settle() }
+const errors = () => [...page.querySelectorAll('.ui-error')].map(el => el.textContent!.trim())
+const segment = (part: string) => one(`[data-reka-date-field-segment="${part}"], [data-reka-time-field-segment="${part}"]`)
+/** Що людина бачить у полі дати чи часу. */
+const shown = () => one('.ui-date__segments').innerText.replace(/\s+/g, '')
+const calendar = () => document.querySelector('.ui-date-cal')
+const openCalendar = async () => { await userEvent.click(one('.ui-date__icon[data-state], .ui-date__icon:last-of-type')); await settle() }
+
+beforeEach(() => {
+  SharedConfig.configure({
+    labels: {
+      required: 'обовʼязкове', dateUnfinished: 'допишіть', dateLocale: 'uk-UA', dateFrom: 'від', dateTo: 'до',
+      clear: 'clear', apply: 'ok', monthNames: MONTHS, monthShortNames: MONTHS, monthPlaceholder: '-', fileDrop: 'file', fileRemove: 'x',
+    },
+    errors: { codes: {}, byStatus: {}, fallback: 'fallback', rule: () => 'rule' },
+    link: { component: 'a', prop: 'href' },
+    notifyError, selectInput: 'kit', dateInput: 'kit',
+  } as never)
+  page = document.createElement('div')
+  page.style.cssText = 'width: 420px; font: 14px Arial, sans-serif;'
+  document.body.append(page)
+})
+
+afterEach(() => {
+  app?.unmount()
+  app = null
+  page.remove()
+  onSave.mockReset()
+  notifyError.mockReset()
+})
+
+describe('after a refusal the cursor stands where it can be fixed', () => {
+  const refused = (kind = z.any()) => kind.refine(() => false, 'refused')
+  const FIRST_SEGMENT = '.ui-date__segment'
+  const cases: Record<string, { value: unknown, draw: () => VNode, focus: string, schema?: z.ZodTypeAny }> = {
+    'text with a hint': { value: 'x', draw: () => h(SmartField, { name: 'f', label: 'f', hint: 'why' }, { default: ({ field }: any) => h('input', { class: 'target', ...field }) }), focus: 'input.target' },
+    'textarea with a hint': { value: 'x', draw: () => h(TextareaFormInput, { name: 'f', label: 'f', hint: 'why' }), focus: 'textarea' },
+    'list': { value: 'a', draw: () => h(SelectFormInput as Component, { name: 'f', label: 'f', items: [{ id: 'a', value: 'a', title: 'A' }] }), focus: 'button.ui-select' },
+    'filled clearable date with a hint': { value: '2026-12-05', draw: () => h(DateFormInput, { name: 'f', label: 'f', hint: 'why', clearable: true }), focus: FIRST_SEGMENT },
+    'clearable date and time': { value: '2026-12-05T10:30', draw: () => h(DateTimeFormInput, { name: 'f', label: 'f', clearable: true }), focus: FIRST_SEGMENT },
+    'clearable time with a hint': { value: '10:30', draw: () => h(TimeFormInput, { name: 'f', label: 'f', hint: 'why', clearable: true }), focus: FIRST_SEGMENT },
+    'month': { value: '2026-12', draw: () => h(MonthFormInput, { name: 'f', label: 'f' }), focus: 'button:not(.smart-field__hint)' },
+    'a project field that ignores the id': { value: '2026-12', draw: () => h(SmartField, { name: 'f', label: 'f', hint: 'why' }, { default: () => h(MonthField, { modelValue: '2026-12' }) }), focus: 'button:not(.smart-field__hint)' },
+    'checkbox': { value: true, draw: () => h(CheckboxFormInput, { name: 'f', label: 'f' }), focus: 'input[type="checkbox"]' },
+    'radio': { value: 'a', draw: () => h(RadioSegmentFormInput as Component, { name: 'f', label: 'f', items: [{ id: 'a', value: 'a', title: 'A' }] }), focus: 'input[type="radio"]' },
+    'file': { value: undefined, draw: () => h(FileInput, { name: 'f', label: 'f' }), focus: 'input[type="file"]' },
+    'the end of a range': {
+      value: { start: new Date(2026, 0, 1), end: new Date(2026, 0, 2) }, schema: z.object({ start: z.date(), end: refused(z.any()) }),
+      draw: () => h(DateRangeFormInput, { label: 'f', startPath: 'f.start', endPath: 'f.end' }), focus: 'label:last-of-type input',
+    },
+  }
+
+  it.each(Object.keys(cases))('%s', async (name) => {
+    const { value, draw, focus, schema } = cases[name]
+    await mountForm({ f: schema ?? refused() }, { f: value }, () => [draw()])
+    await save()
+
+    expect(errors()).toEqual(['refused'])
+    expect(document.activeElement).toBe(one(focus))
+  })
+})
+
+describe('a date never changes or disappears silently', () => {
+  const date = (props: object = {}) => () => [h(DateFormInput, { name: 'date', label: 'date', clearable: true, ...props })]
+  const optional = { date: z.string().nullish() }
+
+  it('a click on the selected day keeps it and closes the calendar', async () => {
+    await mountForm(optional, { date: '2026-12-05' }, date())
+    await openCalendar()
+    await userEvent.click(calendar()!.querySelector('[data-selected]')!)
+    await settle()
+
+    expect(form.values.date).toBe('2026-12-05')
+    expect(shown()).toBe('05.12.2026')
+    expect(calendar()).toBeNull()
+  })
+
+  it.each([['Enter', '{Enter}'], ['Space', ' ']])('%s on the selected day does the same', async (_, key) => {
+    await mountForm(optional, { date: '2026-12-05' }, date())
+    await openCalendar()
+    calendar()!.querySelector<HTMLElement>('[data-selected]')!.focus()
+    await press(key)
+
+    expect(form.values.date).toBe('2026-12-05')
+    expect(calendar()).toBeNull()
+  })
+
+  it('another day is still picked with one click', async () => {
+    await mountForm(optional, { date: '2026-12-05' }, date())
+    await openCalendar()
+    await userEvent.click(calendar()!.querySelector('[data-value="2026-12-24"]')!)
+    await settle()
+
+    expect(form.values.date).toBe('2026-12-24')
+    expect(calendar()).toBeNull()
+  })
+
+  it('with a time the calendar stays open and the day is not lost', async () => {
+    await mountForm({ date: z.string() }, { date: '2026-12-05T10:30' }, () => [h(DateTimeFormInput, { name: 'date', label: 'date' })])
+    await openCalendar()
+    await userEvent.click(calendar()!.querySelector('[data-selected]')!)
+    await settle()
+    expect(calendar()).not.toBeNull()
+
+    await userEvent.click(one('.ui-date-time .ui-date__segment', document))
+    await press('0815')
+    expect(form.values.date).toBe('2026-12-05T08:15')
+  })
+
+  it('a time picked in the calendar goes to the day already typed, not to today', async () => {
+    await mountForm({ date: z.string() }, { date: '' }, () => [h(DateTimeFormInput, { name: 'date', label: 'date' })])
+    await userEvent.click(segment('day'))
+    await press('31122031')
+    await openCalendar()
+    await userEvent.click(one('.ui-date-time .ui-date__segment', document))
+    await press('0815')
+
+    expect(form.values.date).toBe('2031-12-31T08:15')
+  })
+
+  it('a whole date typed over the old one is taken as typed, and the field is not left on the way', async () => {
+    const onBlur = vi.fn()
+    app = createApp(defineComponent(() => {
+      const value = ref('2026-06-30')
+      return () => h(DateInput, { modelValue: value.value, 'onUpdate:modelValue': (next: string) => { value.value = next }, onBlur })
+    }))
+    app.mount(page)
+    await settle()
+    await userEvent.click(segment('day'))
+    await press('31122031')
+
+    expect(shown()).toBe('31.12.2031')
+    expect(onBlur).not.toHaveBeenCalled()
+  })
+
+  // Набране ще не дата: у формі старе значення або порожнє.
+  const HALF: Record<string, { from: string, on: string, keys: string, sees: string }> = {
+    'a short year over an old date': { from: '2026-06-30', on: 'year', keys: '27', sees: '30.06.27' },
+    'one digit of the year erased': { from: '2026-06-30', on: 'year', keys: '{Backspace}', sees: '30.06.202' },
+    'a new date with a short year': { from: '', on: 'day', keys: '311226', sees: '31.12.26' },
+    'only the day and the month': { from: '', on: 'day', keys: '3112', sees: '31.12.рррр' },
+  }
+
+  it.each(Object.keys(HALF))('%s: not saved, the text says why, the cursor is in the field', async (name) => {
+    const { from, on, keys, sees } = HALF[name]
+    await mountForm(optional, { date: from }, date())
+    await userEvent.click(segment(on))
+    await press(keys)
+    expect(shown()).toBe(sees)
+    await save()
+
+    expect(onSave).not.toHaveBeenCalled()
+    expect(errors()).toEqual(['допишіть'])
+    expect(notifyError).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(segment('day'))
+    expect(shown()).toBe(sees)
+  })
+
+  it('says it already when the person leaves the field, and stops once the date is finished', async () => {
+    await mountForm(optional, { date: '2026-06-30' }, () => [...date()(), h('input', { class: 'next' })])
+    await userEvent.click(segment('year'))
+    await press('27')
+    expect(errors()).toEqual([])
+    await userEvent.click(one('.next'))
+    await settle()
+    expect(errors()).toEqual(['допишіть'])
+
+    await userEvent.click(segment('year'))
+    await press('2027')
+    expect(errors()).toEqual([])
+    await save()
+    expect(onSave).toHaveBeenCalledWith({ date: '2027-06-30' })
+  })
+
+  it('a required half-typed date is not called empty', async () => {
+    await mountForm({ date: z.string().min(1, 'порожнє') }, { date: '' }, date())
+    await userEvent.click(segment('day'))
+    await press('3112')
+    await save()
+
+    expect(errors()).toEqual(['допишіть'])
+  })
+
+  it('without its own label the text is the one of a required field', async () => {
+    const { labels, ...config } = SharedConfig.get()
+    SharedConfig.configure({ ...config, labels: { ...labels, dateUnfinished: undefined } })
+    await mountForm(optional, { date: '' }, date())
+    await userEvent.click(segment('day'))
+    await press('3112')
+    await save()
+
+    expect(errors()).toEqual(['обовʼязкове'])
+  })
+
+  it.each([
+    ['the clear button', async () => { await userEvent.click(one('.ui-date__icon[aria-label="clear"]')) }],
+    ['another value from the form', async () => { form.setFieldValue('date', '2026-01-02') }],
+  ])('nothing is left unfinished after %s', async (_, act) => {
+    await mountForm(optional, { date: '2026-06-30' }, date())
+    await userEvent.click(segment('year'))
+    await press('27')
+    await act()
+    await settle()
+    await save()
+
+    expect(errors()).toEqual([])
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('the highlighted day clicked over a short year brings the whole date back', async () => {
+    await mountForm(optional, { date: '2026-06-30' }, date())
+    await userEvent.click(segment('year'))
+    await press('27')
+    await openCalendar()
+    await userEvent.click(calendar()!.querySelector('[data-selected]')!)
+    await settle()
+
+    expect(shown()).toBe('30.06.2026')
+    await save()
+    expect(onSave).toHaveBeenCalledWith({ date: '2026-06-30' })
+  })
+
+  it('hours without minutes are not saved as an empty time', async () => {
+    await mountForm({ time: z.string().nullish() }, { time: '' }, () => [h(TimeFormInput, { name: 'time', label: 'time' })])
+    await userEvent.click(segment('hour'))
+    await press('08')
+    await save()
+
+    expect(onSave).not.toHaveBeenCalled()
+    expect(errors()).toEqual(['допишіть'])
+  })
+
+  it('the last allowed day stays allowed with a time in it', async () => {
+    await mountForm({ date: z.string() }, { date: '2026-12-28T14:30' }, () => [h(DateTimeFormInput, { name: 'date', label: 'date', min: '2026-12-10', max: '2026-12-28' })])
+    await openCalendar()
+
+    const isOff = (day: string) => calendar()!.querySelector(`[data-value^="2026-12-${day}"]`)!.hasAttribute('data-disabled')
+    expect(['09', '10', '28', '29'].map(isOff)).toEqual([true, false, false, true])
+    expect(one('.ui-date__field').hasAttribute('data-invalid')).toBe(false)
+  })
+})
+
+describe('a list opened in a window', () => {
+  it('does not move the window: the page keeps its scrollbar', async () => {
+    const tall = document.createElement('div')
+    tall.style.height = '3000px'
+    document.body.append(tall)
+    app = createApp(() => h(ModalOverlay, { id: 'w', labelledby: 't' }, () => h('div', { class: 'modal', style: 'width: 300px' }, h(UiSelect, { modelValue: null, items: [{ value: 'a', title: 'A' }] }))))
+    app.mount(page)
+    await settle()
+    const left = () => one('.modal', document).getBoundingClientRect().left
+    const before = left()
+    // Без смуги прокрутки зсуву не буде з будь-яким кодом, і тест нічого не доведе.
+    expect(window.innerWidth).toBeGreaterThan(document.documentElement.clientWidth)
+
+    await userEvent.click(one('.ui-select', document))
+    await settle()
+    expect(document.querySelector('.ui-select__content')).not.toBeNull()
+    expect(left()).toBe(before)
+
+    await userEvent.click(one('.ui-select__item', document))
+    await settle()
+    expect(left()).toBe(before)
+    tall.remove()
+  })
+})

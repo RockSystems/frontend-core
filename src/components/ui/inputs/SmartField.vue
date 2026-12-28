@@ -3,8 +3,9 @@ import {Info} from '@lucide/vue';
 import {TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger} from 'reka-ui';
 import {Field} from 'vee-validate';
 import {useId} from 'vue';
+import {useFormField} from '../../../composables/useFormField';
 
-defineProps<{
+const props = defineProps<{
   name: string,
   label: string,
   // Пояснення до поля (не placeholder): чому воно потрібне, що зламається без
@@ -17,6 +18,8 @@ defineProps<{
   hint?: string,
   isRequired?: boolean
 }>();
+
+useFormField(() => props.name);
 
 // id едет прямо в `field`: кто делает v-bind="field", тот уже связан с подписью.
 // Поле, которое ставит себе :id="inputId" из слота, получает связь с подписью:
@@ -66,9 +69,8 @@ const errorsId = `${inputId}-errors`;
       ></slot>
       <!-- role="alert": читалка називає помилку, щойно вона зʼявилась (сабміт, blur). -->
       <span :id="errorsId" class="ui-errors" role="alert" v-if="vee.errors.length">
-        <span class="ui-error" v-for="err in vee.errors" :key="err">
-          {{ err }}
-        </span>
+        <!-- Лише перша: порожнє значення ламає одразу кілька правил, і друге під ним уже ні про що. -->
+        <span class="ui-error">{{ vee.errors[0] }}</span>
       </span>
     </Field>
   </div>

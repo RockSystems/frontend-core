@@ -2,21 +2,24 @@
 //
 // Колбек `handleSubmit` описує лише успішний шлях. Відмову бека віддаємо формі
 // (422 → поля), а вікно лишається відкритим з набраним. Помилка поля — під полем,
-// з фокусом і прокруткою до першого такого поля; помилка форми в цілому — тостом
-// (`FormErrorScope`). Політика тут, а не try/catch у кожній модалці: там закрити
+// з фокусом і прокруткою до першого такого поля; помилка форми в цілому і поля, якого на
+// екрані немає, — на кнопці чи тостом. Відмова без жодного тексту — помилка ядра:
+// таблиця правил у docs/forms.md. Політика тут, а не try/catch у кожній модалці: там закрити
 // вікно на помилці було одним рядком — і так губили введене.
 
+import axios from 'axios'
 import { getCurrentInstance, nextTick, provide, ref, shallowRef, watch } from 'vue'
 import { useFieldArray } from 'vee-validate'
 import type { z } from 'zod'
 import { AppError } from '../api/errors'
 import { useMyForm, type UseMyFormConfig } from './useMyForm'
+import { SharedConfig } from '../config'
 import type { PathInto } from '../helpers/form.helper'
 import { ActionCancelledError } from '../errors/actionCancelled'
 import { ApiErrorHelper } from '../errors/apiError.helper'
 import { FormErrorScope } from '../errors/formErrorScope'
 import { FormFeedbackKey, type FormFeedbackSlot } from '../errors/formFeedback'
-import { handleApiError } from '../errors/useHandleError'
+import { handleApiError, logUnexpected } from '../errors/useHandleError'
 import { ServerFieldErrors, valueAtPath } from '../errors/serverFieldErrors'
 
 interface ErrorPaths {
@@ -33,7 +36,7 @@ type AppFormConfig<T extends z.ZodTypeAny> = UseMyFormConfig<T> & {
 
 export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormConfig<T>) {
   const { errorPaths, ...formConfig } = config
-  const { handleSubmit: vvHandleSubmit, ...form } = useMyForm(schema, formConfig)
+  const { handleSubmit: vvHandleSubmit, mountedFields, ...form } = useMyForm(schema, formConfig)
 
   // Відмова бека під полем живе, доки не змінять саме це поле (див. ServerFieldErrors):
   // перевірка сусіднього поля проганяє схему й інакше стирала б її.
@@ -44,14 +47,49 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
   const feedbackSlot: FormFeedbackSlot = { feedback: shallowRef(null), buttons: ref(0) }
   if (getCurrentInstance()) provide(FormFeedbackKey, feedbackSlot)
 
-  function showOnButton(error: unknown): boolean {
-    if (feedbackSlot.buttons.value === 0) return false
-    const short = ApiErrorHelper.short(error)
-    if (short === null) return false
+  function showOnButton(short: string | null | undefined, full: string): boolean {
+    if (feedbackSlot.buttons.value === 0 || short == null) return false
 
-    feedbackSlot.feedback.value = { short, full: ApiErrorHelper.message(error), id: (feedbackSlot.feedback.value?.id ?? 0) + 1 }
+    feedbackSlot.feedback.value = { short, full, id: (feedbackSlot.feedback.value?.id ?? 0) + 1 }
 
     return true
+  }
+
+  /**
+   * Помилки, яких людина не бачить: поля на екрані немає і тексту у формі теж. Списку проєкту
+   * (`errorPaths.fieldPaths`) віримо, доки у формі видно хоч один текст.
+   */
+  function unseen(errors: Record<string, string>): Record<string, string> {
+    const root = currentForm(submitted) ?? document
+    const entries = Object.entries(errors)
+    const missing = entries.filter(([path, text]) => !mountedFields.has(path) && !mountedFields.isDrawn(text, root))
+    if (!missing.length) return {}
+
+    const trusted = errorPaths?.(form.fNames, form.values).fieldPaths ?? []
+    const reported = missing.filter(([path]) => !trusted.includes(path))
+
+    return Object.fromEntries(reported.length || missing.length < entries.length ? reported : missing)
+  }
+
+  /** Після відмови з помилками полів: курсор — до першої, а ті, яких не видно, — на кнопку чи тостом. */
+  async function reveal(errors: Record<string, string>): Promise<void> {
+    // Поле може зʼявитись саме через помилку (розкрилась вкладка, «Ще поля»).
+    await nextTick()
+    for (const [path, text] of Object.entries(errors)) {
+      // Щойно змонтоване поле помилки, поставленої до нього, не знає.
+      if (mountedFields.has(path)) form.setFieldError(path as never, text)
+    }
+
+    const hidden = unseen(errors)
+    const text = [...new Set(Object.values(hidden))].join(' · ')
+    if (text) {
+      console.warn('[form] errors with no field on screen:', Object.keys(hidden))
+      const { labels, notifyError } = SharedConfig.get()
+      if (!showOnButton(labels.submitFailed, text)) notifyError(text, { id: text, isSessionExpired: false })
+    }
+
+    await nextTick()
+    focusFirstError(submitted)
   }
 
   /**
@@ -65,16 +103,28 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
     if (!(error instanceof AppError)) throw error
 
     const paths = errorPaths?.(form.fNames, form.values) ?? {}
-    const fieldPaths = paths.fieldPaths ?? form.fieldPaths
+    // Поля на екрані — разом із ключами схеми: рядок масиву (`items[0].title`) ключем схеми не є.
+    const fieldPaths = paths.fieldPaths ?? [...form.fieldPaths, ...mountedFields.paths]
+    const fitsForm = ApiErrorHelper.fitsForm(error, fieldPaths, paths.map)
 
     const setErrors = (fields: Record<string, string>) => {
       serverErrors.remember(fields)
       form.setErrors(fields)
+      // Відмову, що не вся лягла в поля, цілком показує той, хто нас викликав: удруге не кажемо.
+      if (fitsForm) void reveal(fields)
+      else void nextTick(() => focusFirstError(submitted))
     }
     ApiErrorHelper.applyToForm(error, { setErrors, fieldPaths }, paths.map)
-    focusFirstError(submitted)
 
-    return ApiErrorHelper.fitsForm(error, fieldPaths, paths.map)
+    return fitsForm
+  }
+
+  /** Помилка колбеку: `true` — форма її показала. */
+  function showFailure(error: unknown): boolean {
+    logUnexpected(error)
+    const isRefusal = error instanceof AppError || error instanceof ActionCancelledError
+
+    return (isRefusal && showError(error)) || showOnButton(ApiErrorHelper.short(error), ApiErrorHelper.message(error))
   }
 
   /** Форма, яку відправили: на сторінці може бути ще одна нижче. */
@@ -87,12 +137,14 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
           try {
             await fn(values)
           } catch (error) {
-            if (showError(error) || showOnButton(error)) claim(error)
+            // Запит обірвали ми самі (скасували завантаження): казати нема про що.
+            if (axios.isCancel(error)) return
+            if (showFailure(error)) claim(error)
             else handleApiError(error)
           }
         }),
       // Схема не пропустила — так само до першого поля з помилкою.
-      () => focusFirstError(submitted),
+      ({ errors }) => void reveal(errors as Record<string, string>),
     )
 
     // Повторний Enter, поки йде перший запит, не шле другий.
@@ -109,20 +161,35 @@ export function useAppForm<T extends z.ZodTypeAny>(schema: T, config: AppFormCon
   return { ...form, handleSubmit, showError }
 }
 
+/** Форму не знаємо (сабміт без події) — остання на сторінці: модалка поверх інших. */
+function currentForm(submitted: HTMLFormElement | null): HTMLFormElement | undefined {
+  return submitted?.isConnected ? submitted : [...document.querySelectorAll('form')].at(-1)
+}
+
 /**
  * До першого поля з помилкою: прокрутити до нього й поставити фокус — людина одразу бачить,
- * що виправити. Форму не знаємо (сабміт без події) — остання на сторінці: модалка поверх інших.
- * Помилку показує SmartField.
+ * що виправити. Спершу те, що видно: помилка на схованій вкладці курсора не прийме.
  */
 function focusFirstError(submitted: HTMLFormElement | null): void {
-  void nextTick(() => {
-    const form = submitted?.isConnected ? submitted : [...document.querySelectorAll('form')].at(-1)
-    const field = form?.querySelector('.ui-errors')?.closest('.smart-field, .segmented-control')
-    if (!field) return
+  const errors = [...currentForm(submitted)?.querySelectorAll('.ui-errors') ?? []]
+  const error = errors.find(element => element.getClientRects().length > 0) ?? errors[0]
+  const field = error?.closest('.smart-field, .segmented-control, .date-range-form-input') ?? error?.parentElement
+  if (!field) return
 
-    field.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    field.querySelector<HTMLElement>('input, select, textarea, button')?.focus({ preventScroll: true })
-  })
+  field.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  errorControl(field)?.focus({ preventScroll: true })
+}
+
+/**
+ * Куди в полі ставити курсор — туди, куди веде його підпис. Перша кнопка в розмітці не те: нею
+ * бував значок підказки, а в даті — хрестик, і Enter стирав дату замість зберегти.
+ */
+function errorControl(field: Element): HTMLElement | null {
+  const labelled = [...field.querySelectorAll('label')].map(label => label.control).filter(control => control !== null)
+
+  return labelled.find(control => control.getAttribute('aria-invalid') === 'true')
+    ?? labelled[0]
+    ?? field.querySelector<HTMLElement>('input, select, textarea, button:not(.smart-field__hint)')
 }
 
 /** Повторюваний блок полів форми (інтервали дня, рядки чека). */

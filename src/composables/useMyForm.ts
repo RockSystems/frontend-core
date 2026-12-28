@@ -1,10 +1,11 @@
 import {toTypedSchema} from "@vee-validate/zod";
 import {FormOptions, useForm} from 'vee-validate';
-import {computed, watch} from 'vue';
+import {computed, getCurrentInstance, provide, watch} from 'vue';
 import {SharedConfig} from "../config";
 import {z} from 'zod';
 import {FormHelper, PathInto} from "../helpers/form.helper";
 import {useModalCloseBlocker, useModalDirtyGuard} from "../plugins/modals.plugin";
+import {MountedFields, MountedFieldsKey} from "./useFormField";
 
 /** Скільки чекаємо відповіді, не даючи закрити вікно. Звичайне збереження швидше, а завислий сервер не має людину замикати. */
 const SAVING_LOCK_MS = 5000;
@@ -29,11 +30,37 @@ export function useMyForm<T extends z.ZodTypeAny>(schema: T, config: UseMyFormCo
         ? Object.keys(schema.shape as Record<string, unknown>)
         : [];
 
+    const mountedFields = new MountedFields();
+    if (getCurrentInstance()) provide(MountedFieldsKey, mountedFields);
+
+    const typedSchema = toTypedSchema(
+        extendValidation ? extendValidation(schema, fNames) : schema
+    );
+
     const formContext = useForm({
+        // Поле, сховане `v-if`, лишає своє значення. Без цього воно зникало з форми, схема
+        // відмовляла через поле, якого на екрані немає, і «Зберегти» мовчки нічого не робило.
+        keepValuesOnUnmount: true,
         ...formOptions,
-        validationSchema: toTypedSchema(
-            extendValidation ? extendValidation(schema, fNames) : schema
-        ),
+        validationSchema: {
+            ...typedSchema,
+            // Недописана дата — помилка її поля: у формі лишилось старе або порожнє значення, і
+            // збереглось би воно, а не те, що людина бачить. Інші помилки цього поля — про старе.
+            parse: async (values, context) => {
+                const result = await typedSchema.parse(values, context);
+                const paths = mountedFields.unfinishedPaths;
+                if (!paths.length) return result;
+
+                const {dateUnfinished, required} = SharedConfig.get().labels;
+
+                return {
+                    errors: [
+                        ...result.errors.filter(({path}) => !path || !paths.includes(path)),
+                        ...paths.map(path => ({path, errors: [dateUnfinished ?? required]})),
+                    ],
+                };
+            },
+        },
     });
 
     const {meta, isSubmitting} = formContext;
@@ -60,6 +87,7 @@ export function useMyForm<T extends z.ZodTypeAny>(schema: T, config: UseMyFormCo
         ...formContext,
         fNames,
         fieldPaths,
+        mountedFields,
         isBusy,
     };
 }

@@ -13,7 +13,7 @@ import { SharedConfig } from '../../config'
 <style lang="scss">
 .ui-hold-hint {
   margin-right: auto;
-  color: var(--ui-hold-hint-color, var(--color-text-muted));
+  color: var(--ui-hold-hint-color, #{$color-muted});
   font-size: var(--ui-hold-hint-size, var(--font-size-sm, 0.8125rem));
 }
 </style>

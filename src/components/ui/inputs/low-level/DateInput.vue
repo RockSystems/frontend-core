@@ -33,8 +33,8 @@ import {
 import { computed, ref } from 'vue'
 import { SharedConfig } from '../../../../config'
 import { TypedDay } from '../../../../helpers/typedDay.helper'
-import { useModalDirtyGuard } from '../../../../plugins/modals.plugin'
-import { hasTypedSegment } from './typedSegments'
+import { useUnfinishedInput } from '../../../../composables/useFormField'
+import { isHalfTyped, typedDate } from './typedSegments'
 import TimeInput from './TimeInput.vue'
 
 const props = defineProps<{
@@ -61,12 +61,13 @@ const locale = labels.dateLocale
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
 
-function parse(value: string | null | undefined): DateValue | undefined {
+/** `time` — для дати без часу в полі з часом: перша дозволена — з початку дня, остання — до його кінця. */
+function parse(value: string | null | undefined, time = '00:00'): DateValue | undefined {
   if (!value) return undefined
   try {
     if (props.withTime) {
       if (DATE_TIME_RE.test(value)) return parseDateTime(value)
-      return DATE_RE.test(value) ? parseDateTime(`${value}T00:00`) : undefined
+      return DATE_RE.test(value) ? parseDateTime(`${value}T${time}`) : undefined
     }
     return DATE_RE.test(value.slice(0, 10)) ? parseDate(value.slice(0, 10)) : undefined
   } catch {
@@ -82,7 +83,7 @@ function serialize(value: DateValue): string {
 
 const value = computed(() => parse(props.modelValue))
 const minValue = computed(() => (props.min ? parse(props.min) : undefined))
-const maxValue = computed(() => (props.max ? parse(props.max) : undefined))
+const maxValue = computed(() => (props.max ? parse(props.max, '23:59') : undefined))
 
 const typedDay = new TypedDay()
 /** Поверх лютого reka після «3» іде на місяць: повернули фокус на день, чекаємо другу цифру. */
@@ -136,13 +137,11 @@ function onFocusIn(event: FocusEvent): void {
   else if (!isDayHeld) typedDay.reset()
 }
 
-let isYearUnfinished = false
-
 function onUpdate(next: DateValue | undefined): void {
-  isYearUnfinished = next !== undefined && next.year < 1000
   // Рік ще набирають («2», «20», «202»): reka вже вважає дату повною (рік 0002). Такої дати
-  // формі не віддаємо — інакше перевірка блимала б на кожній цифрі.
-  if (isYearUnfinished) return
+  // формі не віддаємо — інакше перевірка блимала б на кожній цифрі. Так і лишили — форма не
+  // збережеться (`useUnfinishedInput` нижче).
+  if (next && next.year < 1000) return
   const text = next ? serialize(typedDay.apply(next)) : ''
   // Та сама хвилина — не зміна: інакше секунди збереженого часу стерлись би самі.
   const current = value.value ? serialize(value.value) : ''
@@ -160,8 +159,9 @@ function monthLabel(date: DateValue): string {
 const root = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
 
-// Набрали лише день — форма про це ще не знає, але закрити вікно мовчки теж не можна.
-useModalDirtyGuard(() => isYearUnfinished || (value.value === undefined && hasTypedSegment(root.value)))
+// Набрали лише день чи рік двома цифрами — у формі досі старе або порожнє значення: ні зберегти
+// його, ні закрити вікно мовчки не можна.
+useUnfinishedInput(() => isHalfTyped(root.value))
 
 function onFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget as Node | null
@@ -171,9 +171,24 @@ function onFocusOut(event: FocusEvent): void {
 }
 
 function onOpen(open: boolean): void {
+  // Після кожної зміни дати reka просить закрити календар, навіть закритий: для форми це не blur.
+  if (open === isOpen.value) return
   isOpen.value = open
   typedDay.reset()
   if (!open) emit('blur')
+}
+
+/** Нове число — поле малюється наново зі значення форми. */
+const fieldKey = ref(0)
+
+/**
+ * Натиснули день, який уже вибрано: значення те саме, reka про це не каже. Для людини це «так, він»,
+ * тож календар закривається, як і на іншому дні, а недописане в полі поступається вибраному.
+ */
+function onDayPick(day: DateValue): void {
+  if (!value.value || serialize(day).slice(0, 10) !== serialize(value.value).slice(0, 10)) return
+  if (isHalfTyped(root.value)) fieldKey.value++
+  if (!props.withTime) onOpen(false)
 }
 
 // Час у календарі: поле з часом обирають там повністю — день у сітці, години й хвилини під нею.
@@ -190,7 +205,8 @@ function onTimeText(text: string): void {
 }
 
 function onTime(next: { hour: number; minute: number }): void {
-  const base = value.value ?? emptyPlaceholder.value
+  const typed = typedDate(root.value)
+  const base = value.value ?? (typed ? new CalendarDate(typed.year, typed.month, typed.day) : emptyPlaceholder.value)
   const date = 'hour' in base ? base : new CalendarDateTime(base.year, base.month, base.day)
   onUpdate(date.set({ hour: next.hour, minute: next.minute }))
 }
@@ -208,6 +224,7 @@ const emptyPlaceholder = computed<DateValue>(() => {
   <span ref="root" class="ui-date" @keydown.capture="onDayKey" @keydown="onDayKeyDone" @focusin="onFocusIn" @focusout="onFocusOut">
     <DatePickerRoot
       :id="id"
+      :open="isOpen"
       :model-value="value ?? null"
       :default-placeholder="value ?? emptyPlaceholder"
       :locale="locale"
@@ -220,6 +237,7 @@ const emptyPlaceholder = computed<DateValue>(() => {
       :week-starts-on="1"
       weekday-format="short"
       fixed-weeks
+      prevent-deselect
       :close-on-select="!withTime"
       @update:model-value="onUpdate"
       @update:open="onOpen"
@@ -227,6 +245,7 @@ const emptyPlaceholder = computed<DateValue>(() => {
       <!-- Якір — усе поле: календар відкривається під його лівим краєм, а не під іконкою. -->
       <DatePickerAnchor as-child>
       <DatePickerField
+        :key="fieldKey"
         v-slot="{ segments }"
         class="ui-date__field"
         :class="{ 'ui-date__field--invalid': invalid, 'ui-date__field--disabled': disabled }"
@@ -278,7 +297,13 @@ const emptyPlaceholder = computed<DateValue>(() => {
             <DatePickerGridBody>
               <DatePickerGridRow v-for="(week, wi) in month.rows" :key="`w-${wi}`" class="ui-date-cal__row">
                 <DatePickerCell v-for="day in week" :key="day.toString()" :date="day" class="ui-date-cal__cell">
-                  <DatePickerCellTrigger :day="day" :month="month.value" class="ui-date-cal__day" />
+                  <DatePickerCellTrigger
+                    :day="day"
+                    :month="month.value"
+                    class="ui-date-cal__day"
+                    @click="onDayPick(day)"
+                    @keydown.enter.space="onDayPick(day)"
+                  />
                 </DatePickerCell>
               </DatePickerGridRow>
             </DatePickerGridBody>

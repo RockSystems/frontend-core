@@ -1,15 +1,18 @@
 <script setup lang="ts" generic="TValue">
 import {Field} from 'vee-validate';
 import {useId} from 'vue';
+import {useFormField} from "../../../composables/useFormField";
 import {SelectItem} from "../../../types/ui/select";
 
-defineProps<{
+const props = defineProps<{
   label: string;
   name: string;
   items: SelectItem<TValue>[]
 }>();
 
 defineEmits(['update:modelValue']);
+
+useFormField(() => props.name);
 
 // id из подписи ломался на пробелах и совпадал у двух форм с одной подписью.
 const uid = useId();
@@ -42,9 +45,7 @@ const uid = useId();
         </div>
       </div>
       <span class="ui-errors" role="alert" v-if="errors.length">
-        <span class="ui-error" v-for="err in errors" :key="err">
-          {{ err }}
-        </span>
+        <span class="ui-error">{{ errors[0] }}</span>
       </span>
     </Field>
   </fieldset>

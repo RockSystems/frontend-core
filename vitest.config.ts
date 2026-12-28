@@ -37,7 +37,8 @@ export default defineConfig({
             headless: true,
             screenshotFailures: false,
             viewport: { width: 1200, height: 800 },
-            // Смуги прокрутки справжні: вони забирають місце в карток, і колонки мусять це витримати.
+            // Playwright ховає смуги прокрутки, а в людини вони займають місце: без них не видно ні
+            // як рухаються колонки, ні як вікно їде вбік.
             instances: [{ browser: 'chromium', launch: { channel: 'chrome', ignoreDefaultArgs: ['--hide-scrollbars'] } }],
           },
         },

@@ -122,6 +122,14 @@ describe('ApiErrorHelper.applyToForm', () => {
     warn.mockRestore()
   })
 
+  it('finds an array row: the server counts with dots, the form with brackets', () => {
+    const setErrors = vi.fn()
+    const error = apiError(422, { code: 'VALIDATION_FAILED', errors: [validation('trip_parts.10.loading_at'), validation('files.0')] })
+    ApiErrorHelper.applyToForm(error, { setErrors, fieldPaths: ['tripParts[10].loadingAt', 'files[0]'] })
+
+    expect(setErrors).toHaveBeenCalledWith({ 'tripParts[10].loadingAt': 'rule for trip_parts.10.loading_at', 'files[0]': 'rule for files.0' })
+  })
+
   it('does nothing for anything but 422', () => {
     const setErrors = vi.fn()
 
@@ -146,6 +154,45 @@ describe('ApiErrorHelper.applyToForm', () => {
     )
 
     expect(setErrors).toHaveBeenCalledWith({ price: 'rule for price.amount', a: 'left 0', b: 'left 0' })
+  })
+})
+
+describe('the default Laravel 422 body: { message, errors: { field: [texts] } }', () => {
+  const laravel = (errors: unknown) => apiError(422, { message: 'Перевірте дату (і ще 1 помилка)', errors })
+  const twoFields = { hired_at: ['Дата пізніше за сьогодні', 'Невірний формат'], 'parts.0.rate': ['Ставка обовʼязкова'] }
+  const formOf = (error: AppError) => {
+    const setErrors = vi.fn()
+    ApiErrorHelper.applyToForm(error, { setErrors, fieldPaths: ['hiredAt', 'parts[0].rate'] })
+    return setErrors.mock.calls[0]?.[0]
+  }
+
+  it('puts the server text under its field when the project shows server texts', () => {
+    configure({ showDetail: true })
+    expect(formOf(laravel(twoFields))).toEqual({ hiredAt: 'Дата пізніше за сьогодні', 'parts[0].rate': 'Ставка обовʼязкова' })
+    expect(ApiErrorHelper.fitsForm(laravel(twoFields), ['hiredAt', 'parts[0].rate'])).toBe(true)
+  })
+
+  it('without a form says the same: the one text, or the summary for several', () => {
+    configure({ showDetail: true, codes: {} })
+    expect(ApiErrorHelper.message(laravel({ hired_at: ['Дата пізніше за сьогодні'] }))).toBe('Дата пізніше за сьогодні')
+    expect(ApiErrorHelper.message(laravel(twoFields))).toBe('Перевірте дату (і ще 1 помилка)')
+  })
+
+  it('names the field with the project text when server texts are not shown', () => {
+    expect(formOf(laravel({ hired_at: ['The field is required.'] }))).toEqual({ hiredAt: 'rule for hired_at' })
+  })
+
+  it('a rule the project knows wins over the server text', () => {
+    configure({ showDetail: true })
+    const error = apiError(422, { code: 'VALIDATION_FAILED', errors: [{ ...validation('hiredAt'), detail: 'The field is required.' }] })
+    expect(formOf(error)).toEqual({ hiredAt: 'rule for hiredAt' })
+  })
+
+  it('takes nothing else for a validation body', () => {
+    expect(ApiProblemHelper.parse({ message: 'x', errors: twoFields }, 500)).toBeNull()
+    for (const errors of [undefined, null, [], {}, 'x', { a: 'x' }, { a: [1] }, ['x']]) {
+      expect(ApiProblemHelper.parse({ message: 'x', errors }, 422)).toBeNull()
+    }
   })
 })
 
