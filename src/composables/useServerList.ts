@@ -28,7 +28,7 @@ import {
   type UseInfiniteQueryOptions,
 } from '@tanstack/vue-query'
 import { useDocumentVisibility } from '@vueuse/core'
-import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useDebouncedFilter, useManagerFilter, useSortState } from './useFilterState'
 import { useHandleError } from '../errors/useHandleError'
 import { DateHelper } from '../helpers/date.helper'
@@ -203,7 +203,14 @@ export function useInfiniteRows<TParams, TResponse, TRow = RowOf<TResponse>>(
     enabled: isEnabled.value,
   }) as unknown as UseInfiniteQueryOptions<TResponse, Error, InfiniteData<TResponse, unknown>, QueryKey, unknown>)
 
-  watch(query.error, (error) => { if (error) handleError(error) })
+  // Наступну порцію список повторює сам, і тост на кожну спробу вискакував би щохвилини над людиною,
+  // яка нічого не робить. Про збій кажемо раз: удруге — коли порція вже приходила чи просила людина.
+  let isFailureTold = false
+  watch(query.error, (error) => {
+    const isNextPage = query.isFetchNextPageError.value
+    if (error && !(isNextPage && isFailureTold)) handleError(error)
+    isFailureTold = isNextPage
+  })
 
   const rowsOf = (response: TResponse): readonly TRow[] =>
     (config.rows ? config.rows(response) : (response as { data?: readonly TRow[] }).data) ?? []
@@ -253,11 +260,22 @@ export function useInfiniteRows<TParams, TResponse, TRow = RowOf<TResponse>>(
       failed.at = query.errorUpdatedAt.value
       failed.count++
     }
-    // Людина натиснула кнопку — чекати нема чого: пауза лише для прокрутки й таймерів.
-    if (window.event?.type === 'click') return false
 
     const pause = LOAD_MORE_RETRY_MS[Math.min(failed.count, LOAD_MORE_RETRY_MS.length) - 1]
     return document.hidden || Date.now() < failed.at + pause
+  }
+
+  /** Порцію просить людина: чекати нема чого, і про новий збій вона має почути. */
+  function retryMore(): void {
+    if (!canLoadMore()) return
+    isFailureTold = false
+    void query.fetchNextPage()
+  }
+
+  function loadMore(): void {
+    // Кнопка проєкту кличе те саме, що прокрутка й таймери; паузи — лише для них.
+    if (window.event?.type === 'click') return retryMore()
+    if (canLoadMore() && !isPausedAfterFailure()) void query.fetchNextPage()
   }
 
   const data = {
@@ -283,18 +301,20 @@ export function useInfiniteRows<TParams, TResponse, TRow = RowOf<TResponse>>(
      */
     isRefreshing: computed(() => isLoading.value && !query.isFetchingNextPage.value),
     hasMore: query.hasNextPage,
-    isError: query.isError,
+    /**
+     * Вибірку не прочитано, показати нічого. Збій наступної порції чи перечитування сюди не
+     * входить: рядки є, а екрани за цим прапорцем міняють їх на «не вдалося».
+     */
+    isError: computed(() => query.isError.value && query.data.value === undefined),
     /** Наступна порція не прийшла; рядки лишились. Для кнопки `retryMore` у підвалі таблиці. */
     isLoadMoreFailed: computed(() => query.isFetchNextPageError.value && !query.isFetching.value),
     /**
      * Наступна порція, якщо є і жоден запит зараз не йде (посеред іншого її проігнорують).
      * Кличуть скільки завгодно: після збою спроби йдуть із паузами LOAD_MORE_RETRY_MS.
      */
-    loadMore: (): void => {
-      if (canLoadMore() && !isPausedAfterFailure()) void query.fetchNextPage()
-    },
+    loadMore,
     /** «Повторити» наступну порцію зараз, без паузи. */
-    retryMore: (): void => { if (canLoadMore()) void query.fetchNextPage() },
+    retryMore,
     /** Таблиця на екрані чи ні: кличе її onMounted / onUnmounted. */
     setShown: (next: boolean): void => { isShown.value = next },
     /** «Повторити» в картці таблиці після помилки. */
@@ -317,8 +337,8 @@ function useListState<
   const initial = config.fromUrl ? config.fromUrl(config.url.read()) : config.url.read()
   const debounced = new Set<string>(config.debounced ?? [])
 
-  // День, на який пораховані відносні періоди («останні 30 днів») і чистий стан. Стор живе довше за
-  // добу, тож без нього список назавжди лишався б на датах першого відкриття.
+  // День, на який пораховані відносні періоди («останні 30 днів»). Стор живе довше за добу, тож без
+  // нього список назавжди лишався б на датах першого відкриття.
   const today = ref(DateHelper.toJSONDate(new Date()))
   const refreshToday = (): void => { today.value = DateHelper.toJSONDate(new Date()) }
 
@@ -386,12 +406,15 @@ function useListState<
   const blank = config.fromUrl ? config.fromUrl(config.url.blank()) : config.url.blank()
   const kept = new Set<string>([...SORT_FIELDS, ...(config.keep ?? [])])
   const resettable = Object.keys(values).filter(field => !kept.has(field))
-  const clean = computed(() => {
-    void today.value
+  const cleanState = (): Record<string, unknown> => {
     const defaults = config.defaults as Record<string, (() => unknown) | undefined> | undefined
 
     return Object.fromEntries(resettable.map(field => [field, blank[field] ?? defaults?.[field]?.() ?? blank[field]]))
-  })
+  }
+  // Рахуємо разом зі станом (адреса, скидання), а не щодня: місяць чи дати за замовчуванням у списку
+  // лишаються, і новий чистий стан назвав би їх фільтром, якого ніхто не ставив. Пресету це не
+  // шкодить: його порівнюємо за кодом.
+  const clean = shallowRef(cleanState())
 
   // Через toUrl: поле, яке зараз нічого не значить (період у черзі звірки), не
   // має вмикати кнопку, якої не видно за що натискати.
@@ -405,7 +428,7 @@ function useListState<
   })
 
   function reset(): void {
-    refreshToday()
+    clean.value = cleanState()
     for (const field of resettable) {
       const next = structuredClone(clean.value[field])
       // Чернетку теж: інакше дебаунс за пів секунди повернув би старий пошук.
@@ -417,7 +440,7 @@ function useListState<
 
   /** Увесь стан з прочитаної адреси: чого в ній немає — з `defaults`, як при першому відкритті. */
   function load(next: TState): void {
-    refreshToday()
+    clean.value = cleanState()
     for (const field of Object.keys(values)) {
       const fallback = (config.defaults as Record<string, (() => unknown) | undefined> | undefined)?.[field]
       const value = structuredClone(next[field] ?? fallback?.() ?? next[field])

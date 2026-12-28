@@ -3,13 +3,14 @@
 // адреси), несправжній лише сервер: рахуємо кожен запит до нього.
 
 import { infiniteQueryOptions, onlineManager, QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
-import { createApp, effectScope, nextTick, reactive, ref, type EffectScope } from 'vue'
+import { createApp, effectScope, nextTick, reactive, ref, watch, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../../src/api/errors'
 import { useDebouncedFilter } from '../../src/composables/useFilterState'
 import { useServerInfiniteList } from '../../src/composables/useServerList'
 import { useTableStates } from '../../src/composables/useServerTable'
 import { SharedConfig } from '../../src/config'
+import { PeriodHelper } from '../../src/helpers/period.helper'
 import { PeriodPresetsHelper } from '../../src/helpers/periodPresets.helper'
 import { QueryHelper } from '../../src/helpers/query.helper'
 import { UrlSchemaHelper } from '../../src/helpers/urlSchema.helper'
@@ -65,13 +66,18 @@ const listQuery = (params: Params) => infiniteQueryOptions({
 let scope: EffectScope
 let queryClient: QueryClient
 
-/** Стор списку, як у проєкті: живе довше за сторінку, таблиця на екрані каже про себе `setShown`. */
-function createList(options: { enabled?: () => boolean, isRelative?: boolean } = {}) {
+/** Стор, як у проєкті: живе довше за сторінку. */
+function inStore<T>(setup: () => T): T {
   const app = createApp({ render: () => null })
   queryClient = new QueryClient()
   app.use(VueQueryPlugin, { queryClient })
   scope = effectScope(true)
-  return app.runWithContext(() => scope.run(() => useServerInfiniteList({
+  return app.runWithContext(() => scope.run(setup))!
+}
+
+/** Список у сторі; таблиця на екрані каже про себе `setShown`. */
+function createList(options: { enabled?: () => boolean, query?: typeof listQuery } = {}) {
+  return inStore(() => useServerInfiniteList({
     url: SCHEMA,
     debounced: ['search'],
     defaults: { period: () => PeriodPresetsHelper.resolve('last30Days') },
@@ -81,15 +87,15 @@ function createList(options: { enabled?: () => boolean, isRelative?: boolean } =
       to: state.period.to,
       types: state.types,
     }),
-    query: listQuery,
+    query: options.query ?? listQuery,
     enabled: options.enabled ?? true,
-  }))!)
+  }))
 }
 
 const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
 
 /** Показати список і дочекатись першої порції. */
-async function show(list: ReturnType<typeof createList>): Promise<void> {
+async function show(list: Pick<ReturnType<typeof createList>, 'data'>): Promise<void> {
   list.data.setShown(true)
   await wait(LATENCY + 5)
 }
@@ -160,11 +166,86 @@ describe('інша вибірка', () => {
     expect(requests).toHaveLength(1)
     stop()
   })
+
+  it('інший фільтр не прочитався — помилка, а не рядки минулого', async () => {
+    const list = createList()
+    await show(list)
+    failure = () => new AppError(422, 'http error')
+    list.filters.setTypes(['fuel'])
+    await wait(100)
+    expect(list.data.isError.value).toBe(true)
+    expect(list.data.rows.value).toHaveLength(0)
+  })
+
+  it('перечитати не вдалося — рядки лишаються, про збій каже тост', async () => {
+    const list = createList()
+    await show(list)
+    failure = () => new AppError(422, 'http error')
+    list.data.refetch()
+    await wait(100)
+    expect(list.data.isError.value).toBe(false)
+    expect(list.data.rows.value).toHaveLength(PER_PAGE)
+    expect(notifyError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('наступна порція', () => {
+  it('доки вантажиться, завантажені рядки не притінені', async () => {
+    const list = createList()
+    await show(list)
+    list.data.loadMore()
+    await wait(LATENCY / 2)
+    expect([list.data.isLoadingMore.value, list.data.isRefreshing.value]).toEqual([true, false])
+  })
 })
 
 describe('наступна порція не прийшла', () => {
   const failOn = (page: number, status = 422) => (request: { page: number }) =>
     request.page === page ? new AppError(status, 'http error') : null
+
+  it('рядки прочитано, тож це не помилка списку: екран не міняє їх на «не вдалося»', async () => {
+    const list = createList()
+    await show(list)
+    failure = failOn(2)
+    list.data.loadMore()
+    await wait(100)
+    expect(list.data.isLoadMoreFailed.value).toBe(true)
+    expect(list.data.isError.value).toBe(false)
+    expect(list.data.rows.value).toHaveLength(PER_PAGE)
+  })
+
+  it('тост — один на всі спроби підряд; після «Повторити» чи порції, що прийшла, — новий', async () => {
+    const list = createList()
+    await show(list)
+    failure = failOn(2)
+    const stop = keepAsking(list)
+    await wait(600_000)
+    expect(pagesAsked(2)).toBe(13)
+    expect(notifyError).toHaveBeenCalledTimes(1)
+
+    list.data.retryMore()
+    await wait(121_000)
+    expect(pagesAsked(2)).toBe(16)
+    expect(notifyError).toHaveBeenCalledTimes(2)
+
+    failure = failOn(3)
+    await wait(61_000)
+    expect(pagesAsked(3)).toBeGreaterThan(0)
+    expect(notifyError).toHaveBeenCalledTimes(3)
+    stop()
+  })
+
+  it('сервер лежить (500) — одна спроба на хвилину, у ній до трьох запитів', async () => {
+    const list = createList({ query: params => ({ ...listQuery(params), retry: QueryHelper.lazyFresh().retry }) as never })
+    await show(list)
+    failure = failOn(2, 500)
+    const stop = keepAsking(list)
+    await wait(600_000)
+    expect(pagesAsked(2)).toBe(36)
+    expect(requests.filter(({ page, at }) => page === 2 && at > Date.now() - 60_000)).toHaveLength(3)
+    expect(notifyError).toHaveBeenCalledTimes(1)
+    stop()
+  })
 
   it('спроби йдуть з паузами 5, 15, 30, 60, 60 секунд, а не підряд', async () => {
     const list = createList()
@@ -236,6 +317,8 @@ describe('наступна порція не прийшла', () => {
     button.click()
     await wait(100)
     expect(pagesAsked(2)).toBe(2)
+    // Натиснув — має побачити, чим скінчилось.
+    expect(notifyError).toHaveBeenCalledTimes(2)
     button.remove()
   })
 
@@ -327,6 +410,19 @@ describe('список уже не на екрані', () => {
     expect(window.location.search).toContain('type=fuel%2Ctolls')
   })
 
+  it('фільтр виправили до показу таблиці — в адресу він іде з syncUrl()', async () => {
+    window.history.replaceState(null, '', '/payments?type=dead,live')
+    const list = createList()
+    list.filters.setTypes(['live'])
+    // Сторінка править фільтри в setup, таблиця показується пізніше, у своєму onMounted.
+    await nextTick()
+    await show(list)
+    expect(window.location.search).toContain('dead')
+
+    list.syncUrl()
+    expect(window.location.search).toContain('type=live')
+  })
+
   it('посилання, відкрите поверх живого списку, читається, хоча таблиця показалась раніше', async () => {
     const list = createList()
     await show(list)
@@ -397,9 +493,81 @@ describe('відносний період у живому списку', () => {
     expect(requests).toHaveLength(0)
   })
 
+  it('місяць і дати за замовчуванням лишаються, а «Скинути фільтри» саме не зʼявляється', async () => {
+    vi.setSystemTime(new Date('2026-12-31T10:00:00'))
+    const list = inStore(() => useServerInfiniteList({
+      url: UrlSchemaHelper.create({
+        month: UrlSchemaHelper.month('month'),
+        period: UrlSchemaHelper.period(),
+        page: UrlSchemaHelper.page(),
+      }),
+      defaults: {
+        month: () => PeriodHelper.currentMonth().from.slice(0, 7),
+        period: () => PeriodHelper.lastNDays(30),
+      },
+      params: (state): Params => ({ from: state.month, to: state.period.to, types: [] }),
+      query: listQuery,
+    }))
+    await show(list)
+    expect(list.filters.isFiltered.value).toBe(false)
+
+    setTabVisible(false)
+    vi.setSystemTime(new Date('2027-01-02T09:00:00'))
+    setTabVisible(true)
+    await wait(100)
+    expect(last()).toMatchObject({ from: '2026-12', to: '2026-12-31' })
+    expect(list.filters.isFiltered.value).toBe(false)
+
+    // Обрали самі й скинули — уже нинішні.
+    list.filters.setMonth('2026-11')
+    expect(list.filters.isFiltered.value).toBe(true)
+    list.filters.reset()
+    expect([list.filters.month.value, list.filters.period.value.to]).toEqual(['2027-01', '2027-01-02'])
+    expect(list.filters.isFiltered.value).toBe(false)
+
+    // Адреса без фільтрів, прочитана ще пізніше, — теж нинішні, і це теж не фільтр.
+    vi.setSystemTime(new Date('2027-02-01T09:00:00'))
+    window.history.replaceState(null, '', '/payments')
+    list.readUrl()
+    expect([list.filters.month.value, list.filters.period.value.to]).toEqual(['2027-02', '2027-02-01'])
+    expect(list.filters.isFiltered.value).toBe(false)
+  })
+
+  it('період оновився без сеттера — поле, що від нього залежить, тримає watch', async () => {
+    const list = createList()
+    // Без sync запит устиг би піти з новим періодом і старим полем.
+    scope.run(() => watch(list.filters.period, () => list.filters.setTypes([]), { flush: 'sync' }))
+    await show(list)
+    list.filters.setTypes(['fuel'])
+    await wait(100)
+    list.data.setShown(false)
+    requests = []
+
+    vi.setSystemTime(new Date('2026-12-30T09:00:00'))
+    await show(list)
+    await wait(100)
+    expect(requests).toHaveLength(1)
+    expect(last()).toMatchObject({ to: '2026-12-30', types: [] })
+  })
+
+  it('адресу прочитали після опівночі на відкритій сторінці — дати нинішні', async () => {
+    const list = createList()
+    await show(list)
+    vi.setSystemTime(new Date('2026-12-29T00:05:00'))
+    window.history.replaceState(null, '', '/payments?type=fuel')
+
+    list.readUrl()
+    await wait(100)
+    expect(last()).toMatchObject({ to: '2026-12-29', types: ['fuel'] })
+    list.filters.setTypes([])
+    expect(list.filters.isFiltered.value).toBe(false)
+  })
+
   it('після опівночі той самий пресет — не фільтр, а «Скинути» дає нинішні дати', async () => {
     const list = createList()
     await show(list)
+    // До опівночі: на сторінці кнопку «Скинути фільтри» малюють одразу.
+    expect(list.filters.isFiltered.value).toBe(false)
     vi.setSystemTime(new Date('2026-12-29T00:05:00'))
 
     list.filters.setPeriod(PeriodPresetsHelper.resolve('last30Days'))
