@@ -10,6 +10,7 @@ import ModalCard from '../../src/components/modals/ModalCard.vue'
 import { TableTextState } from '../../src/components/tables/tableText'
 import UiPopover from '../../src/components/ui/UiPopover.vue'
 import UiSelect from '../../src/components/ui/UiSelect.vue'
+import TimeInput from '../../src/components/ui/inputs/low-level/TimeInput.vue'
 import DateInput from '../../src/components/ui/inputs/low-level/DateInput.vue'
 import { useConfirm } from '../../src/composables/useConfirm'
 import { useMyForm } from '../../src/composables/useMyForm'
@@ -49,6 +50,9 @@ const FormModal = defineComponent({
         h(UiSelect, { id: 'select', modelValue: null, items: [{ value: 'a', title: 'A' }] }),
         h(DateInput, { modelValue: date.value, 'onUpdate:modelValue': (value: string | null) => { date.value = value } } as never),
         h(UiPopover, null, { trigger: () => h('button', { type: 'button', class: 'more' }, 'More'), default: () => h('p', 'panel') }),
+        h('div', { class: 'empty-date' }, h(DateInput, { modelValue: '' })),
+        h('div', { class: 'empty-time' }, h(TimeInput, { modelValue: '' })),
+        h('button', { type: 'button', class: 'direct', onClick: () => void service.show('form', { props: { title: 'Direct' } } as never) }, 'Direct'),
         h('input', { class: 'inline', onKeydown: (e: KeyboardEvent) => { if (e.key === 'Escape') e.stopPropagation() } }),
         h('button', { type: 'button', class: 'nested', onClick: () => void confirm({ title: 'Nested' }) }, 'Nested'),
       ],
@@ -140,6 +144,7 @@ const STATES = {
   'clean form': async () => { await open() },
   'changed form': async () => { await open(); await type() },
   'saving': async () => { await open(); await type(); await save() },
+  'saving, no answer for long': async () => { await STATES.saving(); const now = Date.now(); vi.spyOn(Date, 'now').mockReturnValue(now + 6000) },
   'saving failed': async () => { await open(); await type(); await save(); request.reject(); await settle() },
   'blocked by an upload': async () => { await open(); await type(); isUploading.value = true },
   'question open': async () => { await open(); await type(); await esc() },
@@ -154,9 +159,10 @@ const TABLE: Record<State, Record<Way, string[]>> = {
   'clean form': { 'Esc': CLOSED, 'cross': CLOSED, 'Cancel': CLOSED, 'click outside': STAYS, 'browser Back': CLOSED, 'close()': CLOSED },
   'changed form': { 'Esc': ASKS, 'cross': ASKS, 'Cancel': ASKS, 'click outside': STAYS, 'browser Back': ASKS, 'close()': ASKS },
   'saving': { 'Esc': STAYS, 'cross': STAYS, 'Cancel': STAYS, 'click outside': STAYS, 'browser Back': STAYS, 'close()': STAYS },
+  'saving, no answer for long': { 'Esc': ASKS, 'cross': ASKS, 'Cancel': ASKS, 'click outside': STAYS, 'browser Back': ASKS, 'close()': ASKS },
   'saving failed': { 'Esc': ASKS, 'cross': ASKS, 'Cancel': ASKS, 'click outside': STAYS, 'browser Back': ASKS, 'close()': ASKS },
   'blocked by an upload': { 'Esc': STAYS, 'cross': STAYS, 'Cancel': STAYS, 'click outside': STAYS, 'browser Back': STAYS, 'close()': STAYS },
-  'question open': { 'Esc': STAYS, 'cross': STAYS, 'Cancel': STAYS, 'click outside': ASKS, 'browser Back': STAYS, 'close()': STAYS },
+  'question open': { 'Esc': STAYS, 'cross': STAYS, 'Cancel': STAYS, 'click outside': ASKS, 'browser Back': ASKS, 'close()': STAYS },
   'nested window over a changed form': { 'Esc': STAYS, 'cross': STAYS, 'Cancel': STAYS, 'click outside': NESTED, 'browser Back': ASKS, 'close()': STAYS },
 }
 
@@ -209,6 +215,80 @@ describe('after the answer', () => {
     service.stack.value[0].resolve('saved')
     await settle()
     expect(document.activeElement).toBe(find('.opener'))
+  })
+})
+
+describe('a window opened from the form directly', () => {
+  const openDuringSaving = async () => {
+    find('.opener').focus()
+    await STATES.saving()
+    click(find('.direct', topBlock()))
+    await settle()
+  }
+
+  it('lives on its own when the form is saved: keeps input, closes by its own rules', async () => {
+    await openDuringSaving()
+    expect(windows()).toEqual(['Form', 'Direct'])
+    await type('y')
+    request.resolve()
+    await settle()
+    expect(windows()).toEqual(['Direct'])
+    expect(find<HTMLInputElement>('.name', topBlock()).value).toBe('y')
+
+    await esc()
+    expect(windows()).toEqual(['Direct', 'Discard?'])
+    click(button('Discard'))
+    await settle()
+    expect(windows()).toEqual([])
+    expect(document.activeElement).toBe(find('.opener'))
+  })
+
+  it('Esc closes it and leaves the saving form', async () => {
+    await openDuringSaving()
+    await esc()
+    expect(windows()).toEqual(['Form'])
+    request.resolve()
+    await settle()
+    expect(windows()).toEqual([])
+  })
+})
+
+describe('no answer from the server', () => {
+  it('"Discard" closes the form, a late answer brings nothing back', async () => {
+    await STATES['saving, no answer for long']()
+    await esc()
+    click(button('Discard'))
+    await settle()
+    expect(windows()).toEqual([])
+    request.resolve()
+    await settle()
+    expect(windows()).toEqual([])
+  })
+
+  it('an answer that comes while asking closes both', async () => {
+    await STATES['saving, no answer for long']()
+    await esc()
+    expect(windows()).toEqual(ASKS)
+    request.resolve()
+    await settle()
+    expect(windows()).toEqual([])
+  })
+})
+
+describe('a date or time typed halfway', () => {
+  const press = async (selector: string, key: string) => {
+    const segment = find(selector)
+    segment.focus()
+    segment.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    await settle()
+  }
+
+  it.each([['day', '.empty-date [data-reka-date-field-segment="day"]'], ['hour', '.empty-time [data-reka-time-field-segment="hour"]']])('only the %s: Esc asks', async (_part, selector) => {
+    await open()
+    await press(selector, '1')
+    expect(find(selector).textContent).toContain('1')
+    await esc()
+    expect(windows()).toEqual(ASKS)
   })
 })
 

@@ -33,6 +33,8 @@ import {
 import { computed, ref } from 'vue'
 import { SharedConfig } from '../../../../config'
 import { TypedDay } from '../../../../helpers/typedDay.helper'
+import { useModalDirtyGuard } from '../../../../plugins/modals.plugin'
+import { hasTypedSegment } from './typedSegments'
 import TimeInput from './TimeInput.vue'
 
 const props = defineProps<{
@@ -134,10 +136,13 @@ function onFocusIn(event: FocusEvent): void {
   else if (!isDayHeld) typedDay.reset()
 }
 
+let isYearUnfinished = false
+
 function onUpdate(next: DateValue | undefined): void {
+  isYearUnfinished = next !== undefined && next.year < 1000
   // Рік ще набирають («2», «20», «202»): reka вже вважає дату повною (рік 0002). Такої дати
   // формі не віддаємо — інакше перевірка блимала б на кожній цифрі.
-  if (next && next.year < 1000) return
+  if (isYearUnfinished) return
   const text = next ? serialize(typedDay.apply(next)) : ''
   // Та сама хвилина — не зміна: інакше секунди збереженого часу стерлись би самі.
   const current = value.value ? serialize(value.value) : ''
@@ -154,6 +159,10 @@ function monthLabel(date: DateValue): string {
 // Фокус пішов за межі поля й календаря — це blur для форми (перевірка після виходу з поля).
 const root = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
+
+// Набрали лише день — форма про це ще не знає, але закрити вікно мовчки теж не можна.
+useModalDirtyGuard(() => isYearUnfinished || (value.value === undefined && hasTypedSegment(root.value)))
+
 function onFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget as Node | null
   if (isOpen.value || (next && root.value?.contains(next))) return

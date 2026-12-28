@@ -24,6 +24,8 @@ export interface IActiveModal<TName = any, TRes = any, TProps = any> {
   closeResult: (() => TRes | undefined) | null;
   /** Питання, відкриті цим вікном (`confirmDiscard`, `useConfirm`): закриваються разом із ним, відповідь — `undefined`. */
   questions: IActiveModal[];
+  /** Просто зараз питає «закрити без збереження?». */
+  readonly isAsking: boolean;
 }
 
 export interface DirtyGuardOptions {
@@ -86,6 +88,10 @@ export class ModalsHelper {
         public component: Component,
         public props: ExtractComponentPublicProps<R[K]>,
       ) {
+      }
+
+      get isAsking() {
+        return this.pendingAnswer !== null;
       }
 
       get id() {

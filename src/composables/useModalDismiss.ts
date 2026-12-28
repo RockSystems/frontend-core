@@ -63,11 +63,12 @@ export function useModalDismiss(service: UntypedModalService): void {
   })
 
   // «Назад» уже змінив сторінку під вікном: закриваємо згори вниз, як Esc, доки якесь не лишиться
-  // (незбережене й відповідь «ні», іде запит). Введене не губиться.
+  // (незбережене й відповідь «ні», іде запит). Введене не губиться. Про закриття вже питають —
+  // лишаємо питання: воно саме про це, а без нього форма висіла б над чужою сторінкою.
   let isLeaving = false
   useEventListener(window, 'popstate', async () => {
     TableTextState.close()
-    if (isLeaving) return
+    if (isLeaving || service.stack.value.some(modal => modal.isAsking)) return
     isLeaving = true
     try {
       for (let top = topModal(); top; top = topModal()) {
