@@ -10,7 +10,7 @@
 // вікно, вид чи повтор після помилки нічого не міряють, а лише ділять відоме наново.
 
 import { useMutationObserver, useResizeObserver } from '@vueuse/core'
-import { computed, onScopeDispose, provide, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, provide, ref, watch, type Ref } from 'vue'
 import { ColumnPlan, type ColumnMeasure } from '../components/tables/columnPlan'
 import { ColumnRuler } from '../components/tables/columnRuler'
 import { TABLE_WIDTHS_KEY } from '../components/tables/tableCard.context'
@@ -33,8 +33,8 @@ interface Fit {
   version: number
   /** Чи були на екрані всі перші рядки: прокрутили вниз — їх там немає. */
   isComplete: boolean
-  /** Номер запиту, під час якого міряли по чужих рядках; `null` — по своїх. */
-  guessedDuring: number | null
+  /** Міряли по чужих рядках (колонки вже нові, а відповідь ще йде): свої його замінять. */
+  isGuess: boolean
 }
 
 /** Самі дані рядка: обгортки таблиці (TanStack) нові на кожну порцію, а дані — ті самі. */
@@ -74,11 +74,6 @@ export function useTableWidths(options: {
 
   // === Замір ================================================================
 
-  // Номер запиту — щоб упізнати відповідь, на яку чекали з уже новими колонками.
-  let requests = 0
-  let versionRequest = 0
-  watch(() => options.isLoading?.() ?? false, (isLoading) => { if (isLoading) requests++ }, { flush: 'sync', immediate: true })
-
   // Номер даних. Замір знає, яким даним він належить, тож застарілий не покажемо, де б він
   // не лежав: в іншому виді, у схованій вкладці, після прокрутки.
   let version = 0
@@ -88,9 +83,9 @@ export function useTableWidths(options: {
   watch(options.rows, (rows) => {
     const next = rows.slice(0, options.sample?.size).map(dataOf)
     if (!next.length) return
-    if (next.length <= measuredRows.length && next.every((row, index) => row === measuredRows[index])) return
+    const isSame = next.length <= measuredRows.length && next.every((row, index) => row === measuredRows[index])
     measuredRows = next
-    versionRequest = requests
+    if (isSame) return
     version++
     isMeasured.value = false
     options.onNewData?.()
@@ -133,6 +128,14 @@ export function useTableWidths(options: {
   const isFresh = (fit: Fit | undefined): fit is Fit =>
     fit?.version === version && (fit.isComplete || sampleState() === 'away')
 
+  /**
+   * На екрані чужі рядки: колонки вже інші (вкладка), а відповідь для них ще йде. Ці самі
+   * рядки ми вже міряли — з іншим набором колонок.
+   */
+  const isForeign = (fit: Fit | undefined): boolean =>
+    options.isLoading?.() === true && fit?.version !== version
+    && [...fits.values()].some(other => other !== fit && other.version === version)
+
   function measure(table: HTMLTableElement, header: HTMLTableRowElement, signature: string): void {
     const state = sampleState()
     // Скелетон чи запас рядків, що ще малюється: ширин по них не дізнатись.
@@ -142,17 +145,13 @@ export function useTableWidths(options: {
     // Перші рядки, а не ті, до яких докрутили: колонки не мають залежати від прокрутки. Нічого
     // ще не знаємо, а перших на екрані немає — беремо ті, що є, а перші додамо, коли зʼявляться.
     const fresh = ColumnRuler.measure(table, header, state === 'drawn' || fit ? { sampleSize: options.sample?.size } : {})
-    // Колонки вже нові (інша вкладка), а відповідь ще йде: замір по чужих рядках. Свої його
-    // замінять, а не розширять.
-    const isGuess = !fit && options.isLoading?.() === true && [...fits.values()].some(other => other.version === version)
-    const isGuessOver = fit !== undefined && fit.version !== version && fit.guessedDuring === versionRequest
-
+    const isGuess = isForeign(fit)
     fits.set(signature, {
-      known: fit && !isGuessOver ? shownBy(fit) : fresh,
+      known: fit && !fit.isGuess ? shownBy(fit) : fresh,
       latest: fresh,
       version,
       isComplete: state === 'drawn',
-      guessedDuring: isGuess ? requests : null,
+      isGuess,
     })
     // Те, що змінилось досі, вже заміряно.
     observer.takeRecords()
@@ -162,13 +161,17 @@ export function useTableWidths(options: {
   // Вміст, що прийшов пізніше за рядки: підсумки окремим запитом, підпис замість id, інший
   // заголовок. Міряємо лише ці комірки; влазять — нічого не відбувається.
   function measureLate(table: HTMLTableElement, header: HTMLTableRowElement, records: MutationRecord[]): void {
-    const cells = new Set<Element>()
+    const cells = new Set<HTMLTableCellElement>()
     for (const { target } of records) {
       const cell = ColumnRuler.cellOf(table, target)
-      // Кнопки й поля міняються, бо людина з ними працює: від цього колонки не рухаються.
-      const isInUse = cell?.tagName === 'TD' && cell.querySelector('button, input, select, textarea, [role="combobox"]') !== null
-      if (cell && !isInUse && cell.dataset.kind !== 'actions') cells.add(cell)
+      if (cell && cell.dataset.kind !== 'actions') cells.add(cell)
     }
+    // Кнопка чи поле в одній комірці змінились, бо людина з ними працює: від цього колонки не
+    // рухаються. Змінились у багатьох комірках колонки разом — це прийшли підписи.
+    const isInUse = (cell: HTMLTableCellElement) => cell.tagName === 'TD'
+      && cell.querySelector('button, input, select, textarea, [role="combobox"]') !== null
+      && [...cells].filter(other => other.cellIndex === cell.cellIndex).length === 1
+    for (const cell of [...cells].filter(isInUse)) cells.delete(cell)
     const fit = fits.get(ColumnRuler.signature(header))
     if (!cells.size || !fit) return
 
@@ -212,12 +215,27 @@ export function useTableWidths(options: {
     if (!header || resize.isDragging() || !isShown(table)) return
 
     const signature = ColumnRuler.signature(header)
-    if (!isFresh(fits.get(signature))) measure(table, header, signature)
+    const before = fits.get(signature)
+    // Знайома вкладка з чужими рядками: її ширини відомі, чекаємо на її відповідь.
+    const isAwaiting = before !== undefined && isForeign(before)
+    if (!isFresh(before) && !isAwaiting) measure(table, header, signature)
     // Застарілий замір лишається на екрані, доки не готовий новий.
     const fit = fits.get(signature)
-    isMeasured.value = isFresh(fit)
+    isMeasured.value = isAwaiting || isFresh(fit)
     if (fit) show(table, header, shownBy(fit), canFill)
   }
+
+  // Запит закінчився. Нових рядків немає — отже, ці й були відповіддю: вони вже не чужі.
+  watch(() => options.isLoading?.() ?? false, (isLoading) => {
+    if (!isLoading) void nextTick(() => {
+      const header = options.table.value && ColumnRuler.header(options.table.value)
+      const fit = header && fits.get(ColumnRuler.signature(header))
+      if (fit?.version === version) fit.isGuess = false
+      refreshIfNeeded()
+    })
+  })
+
+  let isFilling = false
 
   // Своя ширина міняє лише свою колонку: автоматичні ширини решти від неї не залежать.
   // Тому після перетягування, зміни періоду й перезавантаження таблиця та сама.
@@ -230,7 +248,7 @@ export function useTableWidths(options: {
     const tail = sum <= available + 1 ? free : 0
     // Таблиця рівно в картку: останню колонку дотягує сам браузер. Тоді, коли смуга
     // зʼявляється чи вікно вужчає, немає й кадру з прокруткою вбік.
-    const isFilling = canFill && Math.abs(sum - available) < 1
+    isFilling = canFill && Math.abs(sum - available) < 1
 
     // Дробні, як є: округлені вгору в сумі виходили ширші за картку на кілька
     // пікселів, і прокрутка вбік зʼявлялась навіть там, де все вміщалось.
@@ -281,6 +299,8 @@ export function useTableWidths(options: {
   // «ResizeObserver loop» у консолі.
   let frame = 0
   useResizeObserver(scrollEl, () => {
+    // Смуга прокрутки зʼявилась чи зникла — її місце міняємо одразу, до того як кадр намальовано.
+    if (isFilling) options.table.value?.style.setProperty('--t-tail', `${space().tail}px`)
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => refresh())
   })

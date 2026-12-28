@@ -26,6 +26,8 @@ export function useColumnResize(options: {
     startX: number
     startWidth: number
     tableWidth: number
+    /** Місце під смугу прокрутки в останній колонці: до її власної ширини не належить. */
+    tail: number
     width: number | null
   } | null = null
 
@@ -45,11 +47,15 @@ export function useColumnResize(options: {
 
     event.preventDefault()
     options.onStart()
+    const startWidth = parseFloat(target.cell.style.width)
+    // Колонку щойно додали, і ширини в неї ще немає.
+    if (!Number.isFinite(startWidth)) return
     drag = {
       ...target,
       startX: event.clientX,
-      startWidth: parseFloat(target.cell.style.width),
+      startWidth,
       tableWidth: parseFloat(table.style.width),
+      tail: target.cell.nextElementSibling ? 0 : parseFloat(table.style.getPropertyValue('--t-tail')) || 0,
       width: null,
     }
     target.handle.setPointerCapture(event.pointerId)
@@ -61,18 +67,18 @@ export function useColumnResize(options: {
     const table = options.table.value
     if (!drag || !table) return
 
-    drag.width = Math.max(drag.startWidth + event.clientX - drag.startX, MIN_WIDTH)
+    drag.width = Math.max(drag.startWidth + event.clientX - drag.startX, MIN_WIDTH + drag.tail)
     drag.cell.style.width = `${drag.width}px`
     table.style.width = `${drag.tableWidth + drag.width - drag.startWidth}px`
   })
 
   function endDrag(event: PointerEvent): void {
     if (!drag) return
-    const { handle, column, width } = drag
+    const { handle, column, width, tail } = drag
     if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId)
     dropDrag()
     if (width === null) options.onCancel()
-    else options.onResize(column, Math.round(width))
+    else options.onResize(column, Math.round(width - tail))
   }
 
   // Таблиця зникла посеред перетягування (порожня відповідь, перехід) — pointerup до неї вже

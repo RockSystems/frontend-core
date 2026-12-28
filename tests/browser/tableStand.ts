@@ -83,6 +83,8 @@ export interface Stand {
   drawn(): number
   /** Комірки даних, чий вміст не влазить у колонку (текстові колонки ріжуться за правилом). */
   cutValues(): string[]
+  /** Потягнути межу колонки, як мишею. */
+  drag(column: string, by: number): Promise<void>
   setCardWidth(px: number): Promise<void>
   expand(...ids: string[]): Promise<void>
   destroy(): void
@@ -197,6 +199,19 @@ export async function mountTable(options: {
     cutValues: () => [...table().querySelectorAll<HTMLElement>(':scope > tbody > tr:not(.t__row--details) > .t__td:not([data-kind="text"]) > .t__cell, :scope > tfoot .t__td, :scope > thead .t__th')]
       .filter(cell => cell.scrollWidth > cell.clientWidth + 1)
       .map(cell => cell.innerText),
+    async drag(column, by) {
+      const handle = table().querySelector<HTMLElement>(`:scope > thead th[data-col="${column}"] .t__resize`)!
+      handle.setPointerCapture = () => {}
+      handle.hasPointerCapture = () => false
+      const x = handle.getBoundingClientRect().right
+      const fire = (type: string, clientX: number) =>
+        handle.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX }))
+      fire('pointerdown', x)
+      fire('pointermove', x + by / 2)
+      fire('pointermove', x + by)
+      fire('pointerup', x + by)
+      await stand.settle()
+    },
     async setCardWidth(px) {
       host.style.width = `${px}px`
       await stand.settle()

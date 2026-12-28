@@ -17,20 +17,7 @@ beforeEach(() => localStorage.clear())
 afterEach(() => stand?.destroy())
 
 const ch = createColumnHelper<Trip>()
-/** Межа колонки: тягнемо, як мишею. */
-async function drag(column: string, by: number): Promise<void> {
-  const handle = stand.table().querySelector<HTMLElement>(`:scope > thead th[data-col="${column}"] .t__resize`)!
-  handle.setPointerCapture = () => {}
-  handle.hasPointerCapture = () => false
-  const x = handle.getBoundingClientRect().right
-  const fire = (type: string, clientX: number) =>
-    handle.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX }))
-  fire('pointerdown', x)
-  fire('pointermove', x + by / 2)
-  fire('pointermove', x + by)
-  fire('pointerup', x + by)
-  await stand.settle()
-}
+const drag = (column: string, by: number) => stand.drag(column, by)
 
 describe.each([['звичайна', false], ['віртуальна', true]])('%s таблиця', (_name, isVirtual) => {
   it('розкриті рядки ширин не міняють — ні самі, ні після зміни періоду', async () => {
@@ -65,7 +52,15 @@ describe.each([['звичайна', false], ['віртуальна', true]])('%s
     expect(stand.table().getBoundingClientRect().right).toBeCloseTo(stand.scroll().getBoundingClientRect().right, 0)
     expect(stand.scroll().scrollHeight).toBeLessThanOrEqual(stand.scroll().clientHeight)
 
-    await stand.expand('t0', 't1', 't2')
+    // Дивимось після кожного намальованого кадру, а не лише в кінці.
+    const seen: number[] = []
+    stand.state.expanded = { t0: true, t1: true, t2: true }
+    for (let i = 0; i < 6; i++) {
+      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+      seen.push(sum())
+    }
+    for (const position of seen) expect(position).toBeCloseTo(right, 0)
+
     expect(stand.scroll().scrollHeight).toBeGreaterThan(stand.scroll().clientHeight)
     expect(stand.scroll().offsetWidth - stand.scroll().clientWidth).toBeGreaterThan(5)
     expect(stand.scroll().scrollWidth).toBe(stand.scroll().clientWidth)
@@ -166,6 +161,19 @@ describe.each([['звичайна', false], ['віртуальна', true]])('%s
 
     stand = await mountTable({ isVirtual, width: 590, columns: values, rows: trips(12, { prefix: 'x', scale: 1e10 }) })
     expect(Math.abs(narrow[2] - stand.widths()[2])).toBeLessThan(1)
+  })
+
+  it('пошук лишив один рядок, показали колонку, пошук прибрали: значення цілі', async () => {
+    const rows = trips(12).map((row, index) => (index ? { ...row, status: 'Чекає на підтвердження' } : row))
+    stand = await mountTable({ isVirtual, rows, columns: COLUMNS.filter((_, index) => index !== 2) })
+    stand.state.rows = rows.slice(0, 1)
+    await stand.settle()
+    stand.state.columns = COLUMNS
+    await stand.settle()
+    stand.state.rows = rows
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
   })
 
   it('короткий список: доданий унизу рядок теж міряємо', async () => {
@@ -320,6 +328,63 @@ describe('віртуальна таблиця', () => {
     expectSame(stand.widths(), expected)
   })
 
+  it('повернулись на знайому вкладку: чужі рядки, поки йде відповідь, її колонок не розширюють', async () => {
+    const queue = COLUMNS.filter((_, index) => index !== 2)
+    stand = await mountTable({ isVirtual: true, columns: queue })
+    const own = stand.widths()
+    const go = async (columns: typeof COLUMNS, rows: Trip[], desc: boolean) => {
+      stand.state.isFetching = true
+      stand.state.sorting = [{ id: 'sum', desc }]
+      stand.state.columns = columns
+      await stand.settle()
+      stand.state.rows = rows
+      stand.state.isFetching = false
+      await stand.settle()
+    }
+    await go(COLUMNS, trips(12, { prefix: 'h', scale: 1e12 }), true)
+    await go(queue, trips(12), false)
+
+    expectSame(stand.widths(), own)
+  })
+
+  it('пішли з вкладки, не дочекавшись, і повернулись пізніше: ширини за її рядками', async () => {
+    const tab = COLUMNS.filter((_, index) => index !== 2)
+    stand = await mountTable({ isVirtual: true, columns: tab })
+    const own = stand.widths()
+    stand.destroy()
+
+    stand = await mountTable({ isVirtual: true, rows: trips(12, { prefix: 'h', scale: 1e12 }) })
+    const load = async (columns: typeof COLUMNS, rows: Trip[] | null) => {
+      stand.state.isFetching = true
+      stand.state.columns = columns
+      await stand.settle()
+      if (rows) stand.state.rows = rows
+      if (rows) stand.state.isFetching = false
+      await stand.settle()
+    }
+    await load(tab, null)
+    await load(COLUMNS, trips(12, { prefix: 'i', scale: 1e12 }))
+    await load(COLUMNS, trips(12, { prefix: 'j', scale: 1e12 }))
+    await load(tab, trips(12))
+
+    expectSame(stand.widths(), own)
+  })
+
+  it('колонку показали під час фонового запиту, відповідь та сама: далі колонки лише ширшають', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(12, { scale: 1000 }), columns: COLUMNS.filter((_, index) => index !== 1) })
+    stand.state.isFetching = true
+    await stand.settle()
+    stand.state.columns = COLUMNS
+    await stand.settle()
+    const before = stand.widths()
+    stand.state.isFetching = false
+    await stand.settle()
+    stand.state.rows = trips(12, { prefix: 'cached' })
+    await stand.settle()
+
+    expectSame(stand.widths(), before)
+  })
+
   it('наступна порція рядків колонок не рухає', async () => {
     stand = await mountTable({ isVirtual: true, rows: trips(60) })
     const before = stand.widths()
@@ -447,6 +512,27 @@ describe('ширини, підтягнуті руками', () => {
     expectSame(stand.widths(), dragged)
   })
 
+  it.each([[6, 'без смуги прокрутки'], [60, 'зі смугою']])('межа останньої колонки йде рівно за мишею: %i рядків, %s', async (count) => {
+    stand = await mountTable({ widthsKey: `last-${count}`, rows: trips(count) })
+    const real = () => stand.table().tHead!.rows[0].cells[4].getBoundingClientRect().width
+    let expected = real()
+    for (const by of [-200, -5, -5, 30]) {
+      await drag('route', by)
+      expected += by
+      expect(Math.abs(real() - expected)).toBeLessThan(2)
+    }
+  })
+
+  it('межа колонки, якій ширини ще не дали, нічого не зберігає', async () => {
+    stand = await mountTable({ widthsKey: 'unborn' })
+    stand.state.isLoading = true
+    stand.state.columns = [...COLUMNS, ch.display({ id: 'late', header: 'Нова', cell: () => '' })]
+    await stand.settle()
+    await drag('late', 40)
+
+    expect(localStorage.getItem('frontend-core:column-widths:unborn')).toBeNull()
+  })
+
   it('подвійний клік по межі повертає колонку, решта на місці', async () => {
     stand = await mountTable({ widthsKey: 'reset' })
     const before = stand.widths()
@@ -568,11 +654,25 @@ describe('замір', () => {
     expectSame(stand.widths(), before)
   })
 
+  it('підписи, що прийшли пізніше в усі комірки колонки з кнопкою, цілі', async () => {
+    const label = ref('…')
+    const columns = [
+      ch.accessor('driver', { header: 'Водій' }),
+      ch.display({ id: 'city', header: 'Місто', cell: () => h('span', [label.value, h('button', '✎')]) }),
+      ch.accessor('route', { header: 'Маршрут', meta: { kind: 'text' } }),
+    ]
+    stand = await mountTable({ columns })
+    label.value = 'Камʼянець-Подільський'
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
+  })
+
   it('вибір у списку-кнопці прямо в комірці колонок не рухає', async () => {
     const choice = ref('Обрати')
     const columns = [
       ch.accessor('driver', { header: 'Водій' }),
-      ch.display({ id: 'position', header: 'Посада', cell: () => h('button', { role: 'combobox' }, choice.value) }),
+      ch.display({ id: 'position', header: 'Посада', cell: ({ row }) => h('button', { role: 'combobox' }, row.index === 2 ? choice.value : 'Обрати') }),
       ch.accessor('route', { header: 'Маршрут', meta: { kind: 'text' } }),
     ]
     stand = await mountTable({ columns })
