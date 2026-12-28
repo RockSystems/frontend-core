@@ -23,6 +23,9 @@ export default defineConfig({
         // Розміри рахує лише справжній браузер: jsdom дає нулі, тому ширини колонок ламались непомітно.
         // Chrome — встановлений у системі, нічого не завантажуємо.
         plugins: [vue()],
+        // Бібліотеку, якої немає у старому кеші, Vite знаходив посеред тестів і перезавантажував їх:
+        // у тесті виявлялись дві її копії. Збираємо їх щоразу на старті.
+        optimizeDeps: { force: true },
         css: { preprocessorOptions: { scss: { additionalData: `@use '${tokens}' as *;\n` } } },
         test: {
           name: 'browser',
