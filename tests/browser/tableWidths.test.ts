@@ -214,6 +214,21 @@ describe.each([['звичайна', false], ['віртуальна', true]])('%s
     expectSame(stand.widths(), before)
   })
 
+  it('таблицю ховали й показали: місце під прокрутку не губиться', async () => {
+    stand = await mountTable({ isVirtual, rows: trips(60) })
+    stand.state.isShown = false
+    await stand.settle()
+    stand.state.isShown = true
+    await stand.settle()
+    stand.state.rows = trips(3)
+    await stand.settle()
+    const before = stand.widths()
+    expect(parseFloat(stand.table().style.getPropertyValue('--t-tail'))).toBeGreaterThan(5)
+
+    await stand.expand('t0', 't1', 't2')
+    expectSame(stand.widths(), before)
+  })
+
   it('підсумок, що прийшов у сховану таблицю, після показу цілий', async () => {
     stand = await mountTable({ isVirtual })
     stand.state.isShown = false
@@ -318,6 +333,7 @@ describe('віртуальна таблиця', () => {
 
     stand = await mountTable({ isVirtual: true, rows: trips(12, { prefix: 'wide' }).map(row => ({ ...row, driver: row.driver.repeat(3) })) })
     stand.state.isFetching = true
+    stand.state.sorting = [{ id: 'sum', desc: true }]
     stand.state.columns = other
     await stand.settle()
     expect(stand.widths()).toHaveLength(4)
@@ -356,6 +372,7 @@ describe('віртуальна таблиця', () => {
     stand = await mountTable({ isVirtual: true, rows: trips(12, { prefix: 'h', scale: 1e12 }) })
     const load = async (columns: typeof COLUMNS, rows: Trip[] | null) => {
       stand.state.isFetching = true
+      stand.state.sorting = [{ id: 'sum', desc: columns === tab }]
       stand.state.columns = columns
       await stand.settle()
       if (rows) stand.state.rows = rows
@@ -368,6 +385,40 @@ describe('віртуальна таблиця', () => {
     await load(tab, trips(12))
 
     expectSame(stand.widths(), own)
+  })
+
+  it('нова вкладка, коли в старій прокрутили вниз: ширини за своїми рядками', async () => {
+    const queue = COLUMNS.filter((_, index) => index !== 2)
+    stand = await mountTable({ isVirtual: true, columns: queue, rows: trips(200) })
+    const own = stand.widths()
+    stand.destroy()
+
+    stand = await mountTable({ isVirtual: true, rows: trips(200, { prefix: 'h', scale: 1e12 }) })
+    stand.scroll().scrollTop = 4000
+    await stand.settle()
+    stand.state.isFetching = true
+    stand.state.sorting = [{ id: 'sum', desc: true }]
+    stand.state.columns = queue
+    await stand.settle()
+    stand.state.rows = trips(200)
+    stand.state.isFetching = false
+    await stand.settle()
+
+    expectSame(stand.widths(), own)
+  })
+
+  it('колонку показали під час фонового перечитування: суми цілі одразу', async () => {
+    stand = await mountTable({ isVirtual: true, rows: trips(60) })
+    stand.state.columns = COLUMNS.filter((_, index) => index !== 2)
+    await stand.settle()
+    stand.state.rows = trips(60, { prefix: 'x', scale: 1e9 })
+    await stand.settle()
+    stand.state.isFetching = true
+    await stand.settle()
+    stand.state.columns = COLUMNS
+    await stand.settle()
+
+    expect(stand.cutValues()).toEqual([])
   })
 
   it('колонку показали під час фонового запиту, відповідь та сама: далі колонки лише ширшають', async () => {

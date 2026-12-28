@@ -90,13 +90,13 @@ export function useVirtualTable(options: {
 
   // Інша вибірка (фільтр, пошук, сортування) — з першого рядка, а не з місця в старій. І коли
   // прийде відповідь: поки чекали, могли прокрутити старі рядки.
-  let isNewSelection = false
+  const isNewSelection = ref(false)
   const isFetching = () => list.data.isRefreshing ?? list.data.isLoading
   watch(() => list.params, () => {
-    isNewSelection = true
+    isNewSelection.value = true
     virtualizer.value.scrollToOffset(0)
     // Запиту не буде: ці рядки вже є.
-    void nextTick(() => { if (!isFetching()) isNewSelection = false })
+    void nextTick(() => { if (!isFetching()) isNewSelection.value = false })
   }, { deep: true })
 
   // Ширини колонок — спільне правило всіх таблиць (useTableWidths).
@@ -104,16 +104,16 @@ export function useVirtualTable(options: {
     table: options.table,
     rows: options.rows,
     widthsKey: options.widthsKey,
-    isLoading: () => list.data.isRefreshing ?? false,
+    isLoading: () => isNewSelection.value && list.data.isRefreshing === true,
     sample: { size: WARM_OVERSCAN, state: sampleState },
     onNewData: () => {
-      if (isNewSelection) virtualizer.value.scrollToOffset(0)
-      isNewSelection = false
+      if (isNewSelection.value) virtualizer.value.scrollToOffset(0)
+      isNewSelection.value = false
     },
   })
   watch(isMeasured, (measured) => { isWidthsWarm.value = measured }, { immediate: true })
   // Відповідь — ті самі рядки: далі це знову звичайна робота з ними.
-  watch(isFetching, (fetching) => { if (!fetching) void nextTick(() => { isNewSelection = false }) })
+  watch(isFetching, (fetching) => { if (!fetching) void nextTick(() => { isNewSelection.value = false }) })
 
   /** Чи на екрані перші рядки: `data-index` — на рядку чи на його tbody (рядок із розкриттям — свій tbody). */
   function sampleState(): 'drawn' | 'coming' | 'away' {

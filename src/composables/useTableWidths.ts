@@ -20,9 +20,6 @@ import { useCutCells } from './useCutCells'
 
 type TableRow = { id: string }
 
-/** Замір застарів, хоч дані й ті самі. */
-const STALE = -1
-
 /** Заміри одного набору колонок. */
 interface Fit {
   /** До чого колонки вже дійшли: назад не звужуються. */
@@ -31,6 +28,8 @@ interface Fit {
   latest: ColumnMeasure[]
   /** Яким даним цей замір (`version`). */
   version: number
+  /** Дані ті самі, а міряти треба наново: довантажився шрифт, підпис прийшов у сховану таблицю. */
+  isStale: boolean
   /** Чи були на екрані всі перші рядки: прокрутили вниз — їх там немає. */
   isComplete: boolean
   /** Міряли по чужих рядках (колонки вже нові, а відповідь ще йде): свої його замінять. */
@@ -53,7 +52,7 @@ export function useTableWidths(options: {
    * без нього ширини лише автоматичні.
    */
   widthsKey?: string
-  /** Чи перечитують вибірку: на екрані поки що старі рядки. */
+  /** Чи чекаємо на іншу вибірку: на екрані поки що старі рядки. Фонове перечитування — не воно. */
   isLoading?: () => boolean
   /** Віртуальна таблиця малює не всі рядки: міряємо перші `size`. */
   sample?: {
@@ -116,9 +115,11 @@ export function useTableWidths(options: {
     const probe = parent.cloneNode(false) as HTMLElement
     probe.style.cssText = 'position: absolute; visibility: hidden; width: 100px; height: 100px; border: 0; overflow-y: scroll;'
     parent.after(probe)
-    bar = { scale: globalThis.devicePixelRatio, width: probe.offsetWidth - probe.clientWidth }
+    const width = probe.offsetWidth - probe.clientWidth
+    // У схованій картці проба без розмірів: такий нуль не запамʼятовуємо.
+    if (probe.offsetWidth) bar = { scale: globalThis.devicePixelRatio, width }
     probe.remove()
-    return bar.width
+    return width
   }
 
   /** Що показуємо: у ширшій картці вистачало відомого, а у вужчій новим даним може й не вистачити. */
@@ -126,7 +127,7 @@ export function useTableWidths(options: {
 
   const sampleState = () => options.sample?.state() ?? 'drawn'
   const isFresh = (fit: Fit | undefined): fit is Fit =>
-    fit?.version === version && (fit.isComplete || sampleState() === 'away')
+    fit?.version === version && !fit.isStale && (fit.isComplete || sampleState() === 'away')
 
   /**
    * На екрані чужі рядки: колонки вже інші (вкладка), а відповідь для них ще йде. Ці самі
@@ -145,13 +146,14 @@ export function useTableWidths(options: {
     // Перші рядки, а не ті, до яких докрутили: колонки не мають залежати від прокрутки. Нічого
     // ще не знаємо, а перших на екрані немає — беремо ті, що є, а перші додамо, коли зʼявляться.
     const fresh = ColumnRuler.measure(table, header, state === 'drawn' || fit ? { sampleSize: options.sample?.size } : {})
-    const isGuess = isForeign(fit)
     fits.set(signature, {
       known: fit && !fit.isGuess ? shownBy(fit) : fresh,
       latest: fresh,
       version,
+      isStale: false,
       isComplete: state === 'drawn',
-      isGuess,
+      // Ті самі рядки, міряні вдруге (докрутили до перших), чужими бути не перестали.
+      isGuess: fit?.version === version ? fit.isGuess : isForeign(fit),
     })
     // Те, що змінилось досі, вже заміряно.
     observer.takeRecords()
@@ -168,17 +170,19 @@ export function useTableWidths(options: {
     }
     // Кнопка чи поле в одній комірці змінились, бо людина з ними працює: від цього колонки не
     // рухаються. Змінились у багатьох комірках колонки разом — це прийшли підписи.
-    const isInUse = (cell: HTMLTableCellElement) => cell.tagName === 'TD'
-      && cell.querySelector('button, input, select, textarea, [role="combobox"]') !== null
-      && [...cells].filter(other => other.cellIndex === cell.cellIndex).length === 1
-    for (const cell of [...cells].filter(isInUse)) cells.delete(cell)
+    const changed = new Map<number, number>()
+    for (const cell of cells) changed.set(cell.cellIndex, (changed.get(cell.cellIndex) ?? 0) + 1)
+    for (const cell of cells) {
+      const isAlone = cell.tagName === 'TD' && changed.get(cell.cellIndex) === 1
+      if (isAlone && cell.querySelector('button, input, select, textarea, [role="combobox"]')) cells.delete(cell)
+    }
     const fit = fits.get(ColumnRuler.signature(header))
     if (!cells.size || !fit) return
 
     // Інші види цього вмісту ще не бачили.
-    for (const other of fits.values()) if (other !== fit) other.version = STALE
+    for (const other of fits.values()) if (other !== fit) other.isStale = true
     if (!isShown(table)) {
-      fit.version = STALE
+      fit.isStale = true
       return
     }
     fit.latest = ColumnPlan.widest(fit.latest, ColumnRuler.measure(table, header, { sampleSize: options.sample?.size, cells }))
@@ -197,7 +201,7 @@ export function useTableWidths(options: {
     void fonts.ready.then(() => {
       isWaitingFonts = false
       if (isFirst && version === measured) fits.clear()
-      else for (const fit of fits.values()) fit.version = STALE
+      else for (const fit of fits.values()) fit.isStale = true
       isMeasured.value = false
       refresh()
     })
@@ -300,7 +304,8 @@ export function useTableWidths(options: {
   let frame = 0
   useResizeObserver(scrollEl, () => {
     // Смуга прокрутки зʼявилась чи зникла — її місце міняємо одразу, до того як кадр намальовано.
-    if (isFilling) options.table.value?.style.setProperty('--t-tail', `${space().tail}px`)
+    const table = options.table.value
+    if (table && isFilling && isShown(table)) table.style.setProperty('--t-tail', `${space().tail}px`)
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => refresh())
   })
