@@ -83,4 +83,17 @@ describe('MonthField', () => {
     mount()
     expect(clear()).toBeNull()
   })
+
+  it('the chosen month keeps its fill under the cursor', async () => {
+    mount()
+    await userEvent.click(trigger())
+    const cell = document.querySelector<HTMLElement>('.mf-grid__cell--on')!
+    const look = () => [getComputedStyle(cell).backgroundColor, getComputedStyle(cell).color]
+    await userEvent.unhover(cell)
+    const before = look()
+    await userEvent.hover(cell)
+    expect(cell.matches(':hover')).toBe(true)
+    expect(look()).toEqual(before)
+    expect(getComputedStyle(cell).filter).not.toBe('none')
+  })
 })

@@ -53,12 +53,14 @@ describe('UiIconButton', () => {
     for (const tone of TONES) {
       it(`filled ${variant} ${tone} keeps its fill and a readable icon on hover`, async () => {
         const button = mount({ variant, tone, isFilled: true })
-        const before = contrast(button)
-        expect(before).toBeGreaterThanOrEqual(3)
+        const look = () => [getComputedStyle(button).backgroundColor, getComputedStyle(button).color]
+        const before = look()
+        expect(contrast(button)).toBeGreaterThanOrEqual(tone === 'neutral' || tone === 'primary' ? 4.5 : 3)
 
         await userEvent.hover(button)
         expect(button.matches(':hover')).toBe(true)
-        expect(contrast(button)).toBeGreaterThanOrEqual(before)
+        expect(look()).toEqual(before)
+        expect(getComputedStyle(button).filter).not.toBe('none')
         await userEvent.unhover(button)
       })
     }

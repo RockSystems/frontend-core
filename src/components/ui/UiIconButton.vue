@@ -50,7 +50,8 @@ withDefaults(defineProps<{
   height: 28px;
   border-radius: $radius;
   line-height: 1;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease,
+    filter 120ms ease;
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -96,23 +97,25 @@ withDefaults(defineProps<{
   }
 
   // Keeps its own fill on hover: the tone hovers above are pale and weigh more than a plain class.
-  // The icon takes the surface colour, not white: in a dark theme the fills are light. Mixing the text
-  // colour into the fill moves it away from the icon in both themes, so hover never lowers the contrast.
+  // The main action takes the contract pair for selected fills, like the calendar day. The other tones
+  // have no pair: their icon takes the surface colour, because in a dark theme these fills are light.
+  // Hover dims the whole button, so the icon and the fill never drift towards each other.
   &--filled {
-    --_fill: #{$color-accent};
+    --_fill: #{$color-selected};
+    --_icon: #{$color-on-selected};
 
-    &.ui-icon-btn--muted { --_fill: #{$color-muted}; }
-    &.ui-icon-btn--success { --_fill: #{$color-green-ink}; }
-    &.ui-icon-btn--danger { --_fill: #{$color-danger}; }
+    &.ui-icon-btn--muted { --_fill: #{$color-muted}; --_icon: #{$color-surface}; }
+    &.ui-icon-btn--success { --_fill: #{$color-green-ink}; --_icon: #{$color-surface}; }
+    &.ui-icon-btn--danger { --_fill: #{$color-danger}; --_icon: #{$color-surface}; }
 
     &,
     &:hover:not(:disabled) {
       background: var(--_fill);
       border-color: var(--_fill);
-      color: $color-surface;
+      color: var(--_icon);
     }
 
-    &:hover:not(:disabled) { background: color-mix(in srgb, var(--_fill), #{$color-text} 14%); }
+    &:hover:not(:disabled) { filter: brightness(0.92); }
   }
 }
 </style>
