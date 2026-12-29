@@ -95,15 +95,24 @@ withDefaults(defineProps<{
     color: $color-danger-ink;
   }
 
+  // Keeps its own fill on hover: the tone hovers above are pale and weigh more than a plain class.
+  // The icon takes the surface colour, not white: in a dark theme the fills are light. Mixing the text
+  // colour into the fill moves it away from the icon in both themes, so hover never lowers the contrast.
   &--filled {
-    color: #fff;
+    --_fill: #{$color-accent};
 
-    &.ui-icon-btn--neutral,
-    &.ui-icon-btn--primary { background: $color-accent; border-color: $color-accent; }
-    &.ui-icon-btn--success { background: $color-green-ink; border-color: $color-green-ink; }
-    &.ui-icon-btn--danger { background: $color-danger; border-color: $color-danger; }
+    &.ui-icon-btn--muted { --_fill: #{$color-muted}; }
+    &.ui-icon-btn--success { --_fill: #{$color-green-ink}; }
+    &.ui-icon-btn--danger { --_fill: #{$color-danger}; }
 
-    &:hover:not(:disabled) { opacity: 0.88; color: #fff; }
+    &,
+    &:hover:not(:disabled) {
+      background: var(--_fill);
+      border-color: var(--_fill);
+      color: $color-surface;
+    }
+
+    &:hover:not(:disabled) { background: color-mix(in srgb, var(--_fill), #{$color-text} 14%); }
   }
 }
 </style>
