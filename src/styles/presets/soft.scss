@@ -206,8 +206,8 @@
   --ui-date-end-bg: linear-gradient(90deg, var(--ui-pastel-lavender) 50%, transparent 50%);
   --ui-date-single-bg: transparent;
   --ui-date-end-shadow: none;
-  --ui-date-end-circle: #{$color-accent};
-  --ui-date-end-circle-shadow: 0 3px 8px color-mix(in srgb, #{$color-accent} 28%, transparent);
+  --ui-date-end-circle: #{$color-selected};
+  --ui-date-end-circle-shadow: 0 3px 8px color-mix(in srgb, #{$color-selected} 28%, transparent);
   --ui-date-today-shadow: none;
   --ui-date-today-dot: '';
   --ui-date-today-weight: 600;

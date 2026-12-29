@@ -356,7 +356,7 @@ function clearFromField(): void {
       background: $color-selected;
       color: $color-on-selected;
 
-      &:hover:not(:disabled) { background: $color-accent-ink; }
+      &:hover:not(:disabled) { background: $color-selected; filter: brightness(0.92); }
     }
   }
 }

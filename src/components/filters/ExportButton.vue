@@ -50,7 +50,7 @@ function exportFile(): void {
       :size="14"
       :class="{ 'export-button__spin': isExporting }"
     />
-    Export {{ format }}
+    {{ labels.exportLabel?.(format) ?? format }}
   </UiButton>
 </template>
 
