@@ -141,6 +141,44 @@ describe('today in the project zone', () => {
         expect(DateHelper.daysSince(Date.parse('2026-07-15T21:10:00Z'))).toBe(0)
       })
 
+      it('shows moments in the project zone, whatever form they come in', () => {
+        // 00:10 of the 16th in Kyiv.
+        for (const moment of ['2026-07-15T21:10:00.000000Z', '2026-07-15T21:10:00Z', '2026-07-16T00:10:00+03:00', '2026-07-15 17:10:00-04', Date.parse('2026-07-15T21:10:00Z'), new Date('2026-07-15T21:10:00Z')]) {
+          expect(DateHelper.format(moment)).toBe('16.07.2026')
+          expect(DateHelper.formatDateTime(moment)).toBe('16.07.2026 00:10')
+        }
+        expect(DateHelper.format('2026-12-31T22:00:00Z')).toBe('01.01.2027')
+        expect(DateHelper.toJSONDate('2026-12-31T22:00:00Z')).toBe('2027-01-01')
+      })
+
+      it('shows every hour of a clock change day, in Kyiv and in the browser zone', () => {
+        const kyiv = new Intl.DateTimeFormat('sv-SE', { timeZone: KYIV, dateStyle: 'short', timeStyle: 'short' })
+        // Kyiv in spring and autumn, Los Angeles in spring, Cairo in spring.
+        for (const start of ['2026-03-28T20:30:00Z', '2026-10-24T20:30:00Z', '2026-03-07T20:30:00Z', '2026-04-23T12:30:00Z']) {
+          for (let hour = 0; hour < 30; hour++) {
+            const moment = new Date(Date.parse(start) + hour * 3_600_000)
+            const [date, time] = kyiv.format(moment).split(' ')
+            expect(DateHelper.formatDateTime(moment.toISOString())).toBe(`${date.split('-').reverse().join('.')} ${time}`)
+          }
+        }
+      })
+
+      it('leaves dates without a zone as they are written', () => {
+        expect(DateHelper.format('2026-07-16')).toBe('16.07.2026')
+        expect(DateHelper.format('2026-01-01')).toBe('01.01.2026')
+        expect(DateHelper.formatDateTime('2026-07-16 00:10:00')).toBe('16.07.2026 00:10')
+        expect(DateHelper.formatDateTime('2026-07-16T23:50')).toBe('16.07.2026 23:50')
+        expect(DateHelper.toJSONDate('2026-07-16')).toBe('2026-07-16')
+        expect(DateHelper.format(ClockHelper.at('2026-07-15T21:10:00Z'))).toBe('16.07.2026')
+        for (const nothing of [null, undefined, '', 'сміття', new Date(NaN)]) expect(DateHelper.format(nothing)).toBe('—')
+      })
+
+      it('a day chosen in a date field stays that day', () => {
+        const chosen = dayjs('2026-07-16').toDate()
+        expect(DateHelper.toJSONDate(chosen)).toBe('2026-07-16')
+        expect(DateHelper.toJSONDate(dayjs(chosen).endOf('day').toDate())).toBe('2026-07-16')
+      })
+
       it('days since a plain date take the date as it is written', () => {
         at('2026-07-15T21:30:00Z')
         expect(DateHelper.daysSince('2026-07-16')).toBe(0)
@@ -164,6 +202,9 @@ describe('without the setting', () => {
     expect(days(PeriodHelper.currentYear())).toBe('2026-01-01..2026-12-31')
     expect(DateHelper.daysSince('2026-12-31T07:59:00Z')).toBe(1)
     expect(DateHelper.daysSince('2026-12-31T08:01:00Z')).toBe(0)
+    expect(DateHelper.formatDateTime('2026-12-31T22:00:30Z')).toBe('31.12.2026 14:00')
+    expect(DateHelper.formatDateTime(Date.parse('2026-12-31T22:00:30Z'))).toBe('31.12.2026 14:00')
+    expect(DateHelper.toJSONDate('2027-01-01T07:00:00Z')).toBe('2026-12-31')
   })
 
   it('works before configure()', async () => {

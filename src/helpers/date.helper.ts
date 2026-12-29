@@ -25,11 +25,13 @@ export class DateHelper {
         return DateHelper.display(val, DateHelper.DISPLAY_DATE_TIME_FORMAT, placeholder);
     }
 
-    /** Битая дата даёт placeholder, а не "Invalid Date" в интерфейсе. */
+    /**
+     * Битая дата даёт placeholder, а не "Invalid Date" в интерфейсе.
+     * Moments are shown in the project's zone (`SharedConfig.timeZone`), plain dates as they are written.
+     */
     private static display(val: DateInput, format: string, placeholder: string): string {
         if (!val) return placeholder;
-        const parsed = dayjs(val);
-        return parsed.isValid() ? parsed.format(format) : placeholder;
+        return dayjs(val).isValid() ? ClockHelper.format(val, format) : placeholder;
     }
 
     /**
@@ -45,13 +47,14 @@ export class DateHelper {
     /**
      * Преобразует дату в строку формата YYYY-MM-DD
      * для HTML-инпутов (type="date") или для форм, отправки на сервер.
-     * Использует локальное время пользователя.
+     * A `Date` gives its browser day: date fields build it from the chosen day, and moving it to another
+     * zone would shift the choice. Pass a server moment as its ISO string and today as `ClockHelper.today()`.
      *
      * @param date - Дата для преобразования.
      * @returns Строка "2026-01-23"; пустая или битая дата — "".
      */
     static toJSONDate(date: DateInput): string {
-      return DateHelper.display(date, DateHelper.DEFAULT_DATE_FORMAT, '');
+      return DateHelper.display(date instanceof Date ? dayjs(date) : date, DateHelper.DEFAULT_DATE_FORMAT, '');
     }
 
     /** Рядок — справжня дата "2026-01-23" (як дає <input type="date">), а не "2026-02-31". */
