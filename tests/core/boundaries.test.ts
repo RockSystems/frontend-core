@@ -201,6 +201,14 @@ describe('core boundaries', () => {
     expect(failures, 'Колір рахується функцією Sass: замініть на color-mix()').toEqual([])
   })
 
+  it('the soft preset puts the chosen day on the fill its text colour is made for', () => {
+    // The number takes $color-on-selected, so any other fill breaks the contrast the contract promises.
+    const contract = readFileSync(join(ROOT, 'tests/fixtures/_tokens.scss'), 'utf8').replace(/^\$color-selected:.*$/m, '$color-selected: #010203;')
+    const { css } = sass.compileString(`${contract}\n${readFileSync(join(SRC, 'styles/presets/soft.scss'), 'utf8')}`, { logger: sass.Logger.silent })
+
+    expect(css).toContain('--ui-date-end-circle: #010203;')
+  })
+
   it('every CSS variable falls back to the current look', () => {
     // Проєкт, що не задає `--ui-*` (Rockwheel), має виглядати як раніше: кожна ручка — із
     // запасним значенням, `var(--ui-card-radius, 12px)`, а не голе `var(--ui-card-radius)`. Будь-яка
