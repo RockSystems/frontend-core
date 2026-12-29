@@ -19,7 +19,7 @@ provideHotkeysContext({ scope: props.instance.uid })
 
 <template>
   <ModalOverlay :id="instance.id" :labelledby="`${instance.id}-title`">
-    <slot>This should have been content</slot>
+    <slot />
   </ModalOverlay>
 </template>
 

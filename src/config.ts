@@ -98,6 +98,8 @@ export type SharedLabels = {
     submitFailed?: string
     /** Рядок фільтрів. */
     resetFilters: string
+    /** Export button caption, for example "Експорт CSV". Without it the button shows the bare format. */
+    exportLabel?: (format: string) => string
     exportPreparing: string
     exportDone: (filename: string) => string
     exportTitle: (format: string, period?: Period, note?: string) => string

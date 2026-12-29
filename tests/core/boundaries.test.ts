@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import * as sass from 'sass'
+import { parse } from 'vue/compiler-sfc'
 import { describe, expect, it } from 'vitest'
 
 // Ядро ходить у кілька проєктів і не знає ні їхньої мови, ні кольорів, ні структури:
@@ -67,6 +68,31 @@ describe('core boundaries', () => {
         .split('\n')
         .flatMap((line, index) => (/[Ѐ-ӿ]/.test(line) ? [`${name}:${index + 1}  ${line.trim()}`] : [])),
     )
+
+    expect(offenders, 'Перенесіть текст у SharedConfig.labels (src/config.ts)').toEqual([])
+  })
+
+  it('holds no Latin text in templates either', () => {
+    type Node = { type: number, content?: unknown, loc: { start: { line: number } }, props?: Node[], children?: Node[], name?: string, value?: { content: string } }
+    const TEXT = 2
+    const ATTRIBUTE = 6
+    const spoken = /^(title|placeholder|alt|label|aria-label|description)$/
+    const word = /[a-z]{2,}/i
+
+    function textsOf(node: Node): string[] {
+      const own = node.type === TEXT && word.test(String(node.content)) ? [`${node.loc.start.line}  ${String(node.content).trim()}`] : []
+      const attributes = (node.props ?? [])
+        .filter(prop => prop.type === ATTRIBUTE && spoken.test(prop.name ?? '') && word.test(prop.value?.content ?? ''))
+        .map(prop => `${prop.loc.start.line}  ${prop.name}="${prop.value?.content}"`)
+
+      return [...own, ...attributes, ...(node.children ?? []).flatMap(textsOf)]
+    }
+
+    const offenders = sources.filter(({ name }) => name.endsWith('.vue')).flatMap(({ name, text }) => {
+      const root = parse(text).descriptor.template?.ast
+
+      return root ? textsOf(root as unknown as Node).map(found => `${name}:${found}`) : []
+    })
 
     expect(offenders, 'Перенесіть текст у SharedConfig.labels (src/config.ts)').toEqual([])
   })
