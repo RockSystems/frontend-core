@@ -12,7 +12,7 @@
 //          точні суми лише в межах тижня. Пресети-місяці — теж дозволені.
 
 import { SharedConfig } from '../../config'
-import { today, getLocalTimeZone, type DateValue } from '@internationalized/date'
+import { parseDate, type DateValue } from '@internationalized/date'
 import { CalendarRange, Check, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import {
   PopoverContent,
@@ -31,6 +31,7 @@ import {
 } from 'reka-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { Period } from '../../helpers/period.helper'
+import { ClockHelper } from '../../helpers/clock.helper'
 import { CalendarRangeHelper } from '../../helpers/calendarRange.helper'
 import {
   PeriodPresetsHelper,
@@ -71,7 +72,7 @@ const isOpen = ref(false)
 const draft = shallowRef<DateRange>(toRange(props.period))
 // Місяць, який показує календар. Керується стрілками шапки + сіткою років/місяців.
 const placeholder = shallowRef<DateValue>(
-  CalendarRangeHelper.toCalendarDate(props.period?.from) ?? today(getLocalTimeZone()),
+  CalendarRangeHelper.toCalendarDate(props.period?.from) ?? parseDate(ClockHelper.today()),
 )
 // Навігація як у нативному пікері: заголовок-кнопка перемикає вигляд
 // days → years → (клік по року) → months → (клік по місяцю) → days. Без дропдаунів.
@@ -83,7 +84,7 @@ const pickerView = ref<PickerView>('days')
 watch(isOpen, (open) => {
   if (open) {
     draft.value = toRange(props.period)
-    placeholder.value = CalendarRangeHelper.toCalendarDate(props.period?.from) ?? today(getLocalTimeZone())
+    placeholder.value = CalendarRangeHelper.toCalendarDate(props.period?.from) ?? parseDate(ClockHelper.today())
     pickerView.value = 'days'
   }
 })
@@ -97,8 +98,11 @@ const presetGroups = computed<PeriodPresetGroups>(() =>
 const YEARS_PER_PAGE = 12
 const MONTH_LONG_FMT = new Intl.DateTimeFormat('uk-UA', { month: 'long' })
 const MONTH_SHORT_FMT = new Intl.DateTimeFormat('uk-UA', { month: 'short' })
-const NOW_YEAR = new Date().getFullYear()
-const NOW_MONTH = new Date().getMonth() + 1
+const NOW_YEAR = ClockHelper.now().year()
+const NOW_MONTH = ClockHelper.now().month() + 1
+
+// Reka marks today by the browser's zone, so the mark is overridden in the template.
+const isToday = (day: DateValue): boolean => day.toString().slice(0, 10) === ClockHelper.today()
 
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
@@ -318,6 +322,7 @@ function clear(): void {
                       <RangeCalendarCellTrigger
                         :day="weekDate"
                         :month="month.value"
+                        :data-today="isToday(weekDate) ? '' : undefined"
                         class="drf-cal__day"
                       />
                     </RangeCalendarCell>

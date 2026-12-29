@@ -4,6 +4,7 @@
 
 import dayjs, { type Dayjs } from 'dayjs'
 import quarterOfYear from 'dayjs/plugin/quarterOfYear'
+import { ClockHelper } from './clock.helper'
 import { DateHelper } from './date.helper'
 import type { PeriodPresetId } from './periodPresets.helper'
 import { WeekHelper } from './week.helper'
@@ -87,39 +88,39 @@ export class PeriodHelper {
   /** Последние N дней включительно (включая сегодня). */
   static lastNDays(n: number): Period {
     return {
-      from: dayjs().subtract(n - 1, 'day').format(DateHelper.DEFAULT_DATE_FORMAT),
-      to: dayjs().format(DateHelper.DEFAULT_DATE_FORMAT),
+      from: ClockHelper.now().subtract(n - 1, 'day').format(DateHelper.DEFAULT_DATE_FORMAT),
+      to: ClockHelper.now().format(DateHelper.DEFAULT_DATE_FORMAT),
     }
   }
 
   /** Сегодня (один день). */
   static today(): Period {
-    const d = dayjs().format(DateHelper.DEFAULT_DATE_FORMAT)
+    const d = ClockHelper.now().format(DateHelper.DEFAULT_DATE_FORMAT)
     return { from: d, to: d }
   }
 
   /** Вчера (один день). */
   static yesterday(): Period {
-    const d = dayjs().subtract(1, 'day').format(DateHelper.DEFAULT_DATE_FORMAT)
+    const d = ClockHelper.now().subtract(1, 'day').format(DateHelper.DEFAULT_DATE_FORMAT)
     return { from: d, to: d }
   }
 
   /** Последние N целых недель, включая текущую (Пн … Вс текущей). */
   static lastNWeeks(n: number): Period {
     return {
-      from: PeriodHelper.weekOf(dayjs().subtract(n - 1, 'week')).from,
-      to: PeriodHelper.weekOf(dayjs()).to,
+      from: PeriodHelper.weekOf(ClockHelper.now().subtract(n - 1, 'week')).from,
+      to: PeriodHelper.weekOf(ClockHelper.now()).to,
     }
   }
 
   /** Текущая календарная неделя (Пн … Вс). */
   static currentWeek(): Period {
-    return PeriodHelper.weekOf(dayjs())
+    return PeriodHelper.weekOf(ClockHelper.now())
   }
 
   /** Предыдущая календарная неделя. */
   static prevWeek(): Period {
-    return PeriodHelper.weekOf(dayjs().subtract(1, 'week'))
+    return PeriodHelper.weekOf(ClockHelper.now().subtract(1, 'week'))
   }
 
   /** Неделя, на которую приходится дата. */
@@ -133,14 +134,14 @@ export class PeriodHelper {
   /** Текущий календарный месяц. */
   static currentMonth(): Period {
     return {
-      from: dayjs().startOf('month').format(DateHelper.DEFAULT_DATE_FORMAT),
-      to: dayjs().endOf('month').format(DateHelper.DEFAULT_DATE_FORMAT),
+      from: ClockHelper.now().startOf('month').format(DateHelper.DEFAULT_DATE_FORMAT),
+      to: ClockHelper.now().endOf('month').format(DateHelper.DEFAULT_DATE_FORMAT),
     }
   }
 
   /** Предыдущий календарный месяц. */
   static prevMonth(): Period {
-    const prev = dayjs().subtract(1, 'month')
+    const prev = ClockHelper.now().subtract(1, 'month')
     return {
       from: prev.startOf('month').format(DateHelper.DEFAULT_DATE_FORMAT),
       to: prev.endOf('month').format(DateHelper.DEFAULT_DATE_FORMAT),
@@ -150,14 +151,14 @@ export class PeriodHelper {
   /** Текущий календарный квартал. */
   static currentQuarter(): Period {
     return {
-      from: dayjs().startOf('quarter').format(DateHelper.DEFAULT_DATE_FORMAT),
-      to: dayjs().endOf('quarter').format(DateHelper.DEFAULT_DATE_FORMAT),
+      from: ClockHelper.now().startOf('quarter').format(DateHelper.DEFAULT_DATE_FORMAT),
+      to: ClockHelper.now().endOf('quarter').format(DateHelper.DEFAULT_DATE_FORMAT),
     }
   }
 
   /** Предыдущий календарный квартал. */
   static prevQuarter(): Period {
-    const prev = dayjs().subtract(1, 'quarter')
+    const prev = ClockHelper.now().subtract(1, 'quarter')
     return {
       from: prev.startOf('quarter').format(DateHelper.DEFAULT_DATE_FORMAT),
       to: prev.endOf('quarter').format(DateHelper.DEFAULT_DATE_FORMAT),
@@ -167,14 +168,14 @@ export class PeriodHelper {
   /** Текущий календарный год. */
   static currentYear(): Period {
     return {
-      from: dayjs().startOf('year').format(DateHelper.DEFAULT_DATE_FORMAT),
-      to: dayjs().endOf('year').format(DateHelper.DEFAULT_DATE_FORMAT),
+      from: ClockHelper.now().startOf('year').format(DateHelper.DEFAULT_DATE_FORMAT),
+      to: ClockHelper.now().endOf('year').format(DateHelper.DEFAULT_DATE_FORMAT),
     }
   }
 
   /** Предыдущий календарный год. */
   static prevYear(): Period {
-    const prev = dayjs().subtract(1, 'year')
+    const prev = ClockHelper.now().subtract(1, 'year')
     return {
       from: prev.startOf('year').format(DateHelper.DEFAULT_DATE_FORMAT),
       to: prev.endOf('year').format(DateHelper.DEFAULT_DATE_FORMAT),

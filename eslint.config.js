@@ -1,6 +1,14 @@
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
 import pluginVue from 'eslint-plugin-vue'
 
+// Days are counted in the project's time zone, not in the browser's: see clock.helper.ts.
+const message = 'Now and today come only from ClockHelper: it knows the time zone of the project.'
+const CLOCK = [
+  { selector: 'CallExpression[callee.name="dayjs"][arguments.length=0]', message },
+  { selector: 'NewExpression[callee.name="Date"][arguments.length=0]', message },
+  { selector: 'Identifier[name="getLocalTimeZone"]', message },
+]
+
 export default defineConfigWithVueTs(
   { ignores: ['node_modules/**'] },
   pluginVue.configs['flat/essential'],
@@ -27,7 +35,7 @@ export default defineConfigWithVueTs(
       'no-restricted-syntax': ['error', {
         selector: 'CallExpression[callee.property.name=/^(startOf|endOf)$/] > Literal[value=/^(weeks?|w)$/]',
         message: 'Тиждень — лише через WeekHelper: startOf і endOf беруть його початок із локалі dayjs.',
-      }],
+      }, ...CLOCK],
     },
   },
 )

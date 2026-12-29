@@ -21,6 +21,7 @@ import { DataSet } from 'vis-data'
 import { Timeline, type TimelineOptions } from 'vis-timeline/standalone'
 import 'vis-timeline/styles/vis-timeline-graph2d.css'
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { ClockHelper } from '../../helpers/clock.helper'
 import { TimelineScaleHelper } from '../../helpers/timelineScale.helper'
 import type { TimelineLane } from './timeline.types'
 
@@ -53,7 +54,7 @@ const items = computed(() => props.lanes.flatMap(lane =>
     start: item.from,
     // Відкритий період тягнеться до сьогодні: кінця в нього немає, і власної
     // дати ми не вигадуємо — просто ведемо смужку до поточного дня.
-    end: item.to ?? new Date(),
+    end: item.to ?? ClockHelper.now().toDate(),
     className: `tlv-item tlv-item--${item.tone}`,
     type: 'range' as const,
   })),
@@ -99,6 +100,8 @@ function render(): void {
       new DataSet(groups.value),
       buildOptions(),
     )
+    // The bars are drawn on the project's wall clock, so the line of the current time is too.
+    timeline.setCurrentTime(ClockHelper.now().toDate())
     return
   }
 

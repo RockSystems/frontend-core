@@ -182,6 +182,11 @@ export type SharedConfigValue = {
     /** Свій формат чисел і грошей. Без них — `NumberHelper.format` і `MoneyHelper.format` ядра. */
     formatNumber?: (value: number) => string
     formatMoney?: (value: number) => string
+    /**
+     * Time zone of the project's days, for example `Europe/Kiev`: "today", "this week" and the hour now
+     * are counted in it, the way the server does. Without it the browser's zone is used.
+     */
+    timeZone?: string
     /** Тексти помилок API. */
     errors: SharedErrorTexts
     /**
@@ -271,5 +276,9 @@ export const SharedConfig = {
         // Без конфига ядро молча показало бы пустые подписи — лучше упасть сразу.
         if (!current) throw new Error('SharedConfig.configure() must be called before using _shared')
         return current
+    },
+    /** Safe before `configure()`: until then the browser's zone is used, as without the setting. */
+    timeZone(): string | undefined {
+        return current?.timeZone
     },
 }

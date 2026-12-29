@@ -5,6 +5,7 @@
 // відпустили на хвилині — `done` (вікно закривають). Угорі «гг:хх» — перемикач, що обирати.
 
 import { computed, ref } from 'vue'
+import { ClockHelper } from '../../../../helpers/clock.helper'
 
 const props = defineProps<{
   hour: number | undefined
@@ -67,7 +68,7 @@ function pickAt(event: PointerEvent): void {
     emit('pick', { hour, minute: props.minute ?? 0 })
   } else {
     const minute = Math.round(angle / (Math.PI / 30)) % 60
-    emit('pick', { hour: props.hour ?? new Date().getHours(), minute })
+    emit('pick', { hour: props.hour ?? ClockHelper.now().hour(), minute })
   }
 }
 

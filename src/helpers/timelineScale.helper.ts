@@ -12,6 +12,7 @@
 // Одиниця — календарний день: періоди в нас доменно поденні (дати без часу).
 
 import dayjs, { type Dayjs } from 'dayjs'
+import { ClockHelper } from './clock.helper'
 
 const DAY = 'YYYY-MM-DD'
 
@@ -99,7 +100,7 @@ export class TimelineScaleHelper {
    *               інакше доріжки поїдуть одна відносно одної)
    * @param width  доступна ширина смуги в пікселях
    */
-  static build(spans: TimelineSpan[], width: number, today: Dayjs = dayjs()): TimelineScale {
+  static build(spans: TimelineSpan[], width: number, today: Dayjs = ClockHelper.now()): TimelineScale {
     if (width <= 0) return EMPTY
 
     const ranges = TimelineScaleHelper.toRanges(spans, today)
@@ -165,7 +166,7 @@ export class TimelineScaleHelper {
    * діапазони. Правило те саме, що й у власної шкали: зливаємо близькі періоди,
    * ріжемо лише те, що лишилось між ними.
    */
-  static gaps(spans: TimelineSpan[], today: Dayjs = dayjs()): { start: string; end: string }[] {
+  static gaps(spans: TimelineSpan[], today: Dayjs = ClockHelper.now()): { start: string; end: string }[] {
     const merged = TimelineScaleHelper.merge(TimelineScaleHelper.toRanges(spans, today))
 
     return merged.slice(0, -1).map((range, i) => ({
@@ -175,7 +176,7 @@ export class TimelineScaleHelper {
   }
 
   /** Крайні дати даних — межі вікна для сторонньої смуги. */
-  static extent(spans: TimelineSpan[], today: Dayjs = dayjs()): { from: string; to: string } | null {
+  static extent(spans: TimelineSpan[], today: Dayjs = ClockHelper.now()): { from: string; to: string } | null {
     const merged = TimelineScaleHelper.merge(TimelineScaleHelper.toRanges(spans, today))
     if (!merged.length) return null
 

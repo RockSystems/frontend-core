@@ -15,6 +15,7 @@ import { SharedConfig } from '../../config'
 import { CalendarDays, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import { ClockHelper } from '../../helpers/clock.helper'
 import { MonthHelper } from '../../helpers/month.helper'
 
 const props = withDefaults(defineProps<{
@@ -45,7 +46,7 @@ const trigger = useTemplateRef<{ $el: HTMLElement }>('trigger')
 const isDisabled = computed(() => props.disabled || props.months?.length === 0)
 const canClear = computed(() => props.clearable && props.modelValue !== null)
 
-const currentYear = new Date().getFullYear()
+const currentYear = ClockHelper.now().year()
 
 /** null — обмежень немає. */
 const allowed = computed(() => props.months ? new Set(props.months.map(item => item.value)) : null)

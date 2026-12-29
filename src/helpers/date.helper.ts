@@ -1,4 +1,5 @@
 import dayjs, { Dayjs } from 'dayjs'
+import { ClockHelper } from './clock.helper'
 
 // number = миллисекунды эпохи (как new Date(n) / dayjs(n)). Секунды Unix сюда
 // не годятся — для них DateTimeCell с source='unix'.
@@ -37,8 +38,8 @@ export class DateHelper {
      */
     static daysSince(val: DateInput): number | null {
         if (!val) return null;
-        const parsed = dayjs(val);
-        return parsed.isValid() ? dayjs().startOf('day').diff(parsed.startOf('day'), 'day') : null;
+        const parsed = ClockHelper.at(val);
+        return parsed.isValid() ? ClockHelper.now().startOf('day').diff(parsed.startOf('day'), 'day') : null;
     }
 
     /**

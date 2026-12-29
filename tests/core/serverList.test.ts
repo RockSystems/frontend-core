@@ -465,6 +465,21 @@ describe('відносний період у живому списку', () => {
     expect(window.location.search).toBe('')
   })
 
+  it('days are counted in the project zone, not in the browser one', async () => {
+    SharedConfig.configure({ ...SharedConfig.get(), timeZone: 'Pacific/Kiritimati' })
+    // 23:59 of the 28th and 00:01 of the 29th on Kiritimati, UTC+14.
+    vi.setSystemTime(new Date('2026-12-28T09:59:00Z'))
+    const list = createList()
+    await show(list)
+    expect(last()).toMatchObject({ from: '2026-11-29', to: '2026-12-28' })
+    list.data.setShown(false)
+
+    vi.setSystemTime(new Date('2026-12-28T10:01:00Z'))
+    await show(list)
+    expect(last()).toMatchObject({ from: '2026-11-30', to: '2026-12-29' })
+    expect(list.filters.isFiltered.value).toBe(false)
+  })
+
   it('вкладка стояла відкритою вночі: опівночі нічого, повернулись — дати нинішні', async () => {
     vi.setSystemTime(new Date('2026-12-28T23:59:00'))
     const list = createList()

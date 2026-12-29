@@ -32,6 +32,7 @@ import {
 } from 'reka-ui'
 import { computed, ref } from 'vue'
 import { SharedConfig } from '../../../../config'
+import { ClockHelper } from '../../../../helpers/clock.helper'
 import { TypedDay } from '../../../../helpers/typedDay.helper'
 import { useUnfinishedInput } from '../../../../composables/useFormField'
 import DateSegments, { type SegmentValues } from './DateSegments'
@@ -245,12 +246,15 @@ function unfinishedTime(): SegmentValues | null {
   return isHalfTyped(time) ? typedTime(time) : null
 }
 
+// Reka marks today by the browser's zone, so the mark is overridden in the template.
+const isToday = (day: DateValue): boolean => day.toString().slice(0, 10) === ClockHelper.today()
+
 // Тип значення без дати — щоб календар відкривався на сьогодні з потрібною точністю.
 const emptyPlaceholder = computed<DateValue>(() => {
-  const now = new Date()
+  const now = ClockHelper.now()
   return props.withTime
-    ? new CalendarDateTime(now.getFullYear(), now.getMonth() + 1, now.getDate(), 0, 0)
-    : new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+    ? new CalendarDateTime(now.year(), now.month() + 1, now.date(), 0, 0)
+    : new CalendarDate(now.year(), now.month() + 1, now.date())
 })
 </script>
 
@@ -334,6 +338,7 @@ const emptyPlaceholder = computed<DateValue>(() => {
                   <DatePickerCellTrigger
                     :day="day"
                     :month="month.value"
+                    :data-today="isToday(day) ? '' : undefined"
                     class="ui-date-cal__day"
                     @click="onDayPick(day)"
                     @keydown.enter.space="onDayPick(day)"

@@ -31,7 +31,7 @@ import { useDocumentVisibility } from '@vueuse/core'
 import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useDebouncedFilter, useManagerFilter, useSortState } from './useFilterState'
 import { useHandleError } from '../errors/useHandleError'
-import { DateHelper } from '../helpers/date.helper'
+import { ClockHelper } from '../helpers/clock.helper'
 import type { Period } from '../helpers/period.helper'
 import { PeriodPresetsHelper } from '../helpers/periodPresets.helper'
 import { LOAD_MORE_RETRY_MS } from '../lib/timings'
@@ -339,8 +339,8 @@ function useListState<
 
   // День, на який пораховані відносні періоди («останні 30 днів»). Стор живе довше за добу, тож без
   // нього список назавжди лишався б на датах першого відкриття.
-  const today = ref(DateHelper.toJSONDate(new Date()))
-  const refreshToday = (): void => { today.value = DateHelper.toJSONDate(new Date()) }
+  const today = ref(ClockHelper.today())
+  const refreshToday = (): void => { today.value = ClockHelper.today() }
 
   // === стан фільтрів зі схеми =============================================
   // `values` бачать таблиця й запит, `choices` — обране людиною: різняться лише датами
